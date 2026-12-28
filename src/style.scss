@@ -1,78 +1,63 @@
-// Custom.scss
-// Option B: Include parts of Bootstrap
+// フォントはIBM公式CDNから読み込むため、@font-faceは出力しない
+@use '@carbon/styles/scss/config' with (
+  $css--font-face: false
+);
+@use '@carbon/styles/scss/reset';
+@use '@carbon/styles/scss/grid';
+@use '@carbon/styles/scss/spacing' as *;
+@use '@carbon/styles/scss/theme' as *;
+@use '@carbon/styles/scss/themes';
+@use '@carbon/styles/scss/type';
+@use '@carbon/styles/scss/components/button/tokens' as button;
+@use '@carbon/styles/scss/components/notification/tokens' as notification;
+@use '@carbon/styles/scss/components/ui-shell/content';
 
-// 1. Include functions first (so you can manipulate colors, SVGs, calc, etc)
-@import '../node_modules/bootstrap/scss/functions';
+@include grid.css-grid;
+@include type.type-classes;
+@include content.content;
 
-// 2. Include any default variable overrides here
+// テーマごとに値が変わるコンポーネントのトークンも出力する
+@include add-component-tokens(button.$button-tokens);
+@include add-component-tokens(notification.$notification-tokens);
 
-// 3. Include remainder of required Bootstrap stylesheets (including any separate color mode stylesheets)
-@import '~/bootstrap/scss/variables';
-@import '~/bootstrap/scss/variables-dark';
+:root {
+  @include theme(themes.$white);
 
-// 4. Include any default map overrides here
+  color-scheme: light dark;
 
-// 5. Include remainder of required parts
-@import '~/bootstrap/scss/maps';
-@import '~/bootstrap/scss/mixins';
-@import '~/bootstrap/scss/root';
-
-// 6. Optionally include any other parts as needed
-@import '~/bootstrap/scss/utilities';
-@import '~/bootstrap/scss/reboot';
-@import '~/bootstrap/scss/type';
-@import '~/bootstrap/scss/images';
-@import '~/bootstrap/scss/containers';
-@import '~/bootstrap/scss/grid';
-@import '~/bootstrap/scss/helpers';
-//
-@import '~/bootstrap/scss/alert';
-@import '~/bootstrap/scss/badge';
-@import '~/bootstrap/scss/buttons';
-@import '~/bootstrap/scss/card';
-@import '~/bootstrap/scss/dropdown';
-@import '~/bootstrap/scss/forms';
-@import '~/bootstrap/scss/nav';
-@import '~/bootstrap/scss/navbar';
-@import '~/bootstrap/scss/progress';
-@import '~/bootstrap/scss/tooltip';
-
-// 7. Optionally include utilities API last to generate classes based on the Sass map in `_utilities.scss`
-@import '~/bootstrap/scss/utilities/api';
-
-// 8. Add additional custom code here
-@import '~/bootstrap-icons/font/bootstrap-icons.css';
-@import '~/dseg/css/dseg.css';
-
-.percentage {
-  font-family: 'DSEG14-Modern', Monospace;
+  @media (prefers-color-scheme: dark) {
+    @include theme(themes.$g100);
+  }
 }
 
-.Clock-Wrapper {
-  font-family: 'DSEG14-Modern', Monospace;
-  font-style: italic;
-  position: relative;
-  height: 2rem;
+body {
+  background-color: $background;
+  color: $text-primary;
+  font-family: 'IBM Plex Sans', 'IBM Plex Sans JP', system-ui, sans-serif;
 }
 
-.Clock-Time-Front {
-  z-index: 100;
-  position: absolute;
-  top: 0;
-  left: 0;
-  color: var(--bs-secondary-color) !important;
+// Carbonのスタイルは.cds--headerが前提のため、cds-header要素の高さ分を補う
+cds-header ~ .cds--content {
+  margin-block-start: $spacing-09;
 }
 
-.Clock-Time-Background {
-  z-index: 50;
-  position: absolute;
-  top: 0;
-  left: 0;
-  color: var(--bs-secondary-bg) !important;
+// 左右の余白はグリッド側のマージンに任せる
+.cds--content {
+  padding-inline: 0;
 }
 
-iframe {
-  width: 100%;
-  min-height: 600px;
-  border: thin;
+// カスタム要素の登録前に中身が素の状態で見えるのを防ぐ
+:not(:defined) {
+  visibility: hidden;
+}
+
+// 折り返したカラムの縦間隔をガターと揃える
+.cds--css-grid {
+  row-gap: $spacing-07;
+}
+
+// smfplayer.jsが挿入するWebMidiLink
+.wml {
+  display: block;
+  inline-size: 100%;
 }

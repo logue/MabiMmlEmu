@@ -5,3 +5,6 @@
 !/dist/wml.html
 /src/meta.js
 .env
+/.astro
+/.cloudflare
+/.wrangler

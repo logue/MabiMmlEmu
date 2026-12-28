@@ -1,4 +1,36 @@
 allowBuilds:
+  # IBMのpostinstallは利用状況の送信のみなので実行しない
+  '@carbon/colors': false
+  '@carbon/feature-flags': false
+  '@carbon/grid': false
+  '@carbon/icon-helpers': false
+  '@carbon/icons': false
+  '@carbon/layout': false
+  '@carbon/motion': false
+  '@carbon/styles': false
+  '@carbon/themes': false
+  '@carbon/type': false
+  '@carbon/utilities': false
+  '@carbon/web-components': false
+  '@ibm/plex': false
+  '@ibm/plex-mono': false
+  '@ibm/plex-sans': false
+  '@ibm/plex-sans-arabic': false
+  '@ibm/plex-sans-devanagari': false
+  '@ibm/plex-sans-hebrew': false
+  '@ibm/plex-sans-thai': false
+  '@ibm/plex-sans-thai-looped': false
+  '@ibm/plex-serif': false
   '@parcel/watcher': true
   esbuild: true
+  sharp: true
   unrs-resolver: true
+  # バイナリは依存パッケージで入るため、postinstallは不要
+  workerd: false
+minimumReleaseAgeExclude:
+  - '@logue/sf2synth@0.11.0'
+catalog:
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.5000
+  vite-plus: 1.12.0
+overrides:
+  vite@*: 'catalog:'

@@ -1,0 +1,337 @@
+---
+import '../style.scss';
+import Download from '@carbon/icons/svg/32/download.svg';
+import Pause from '@carbon/icons/svg/32/pause--filled.svg';
+import Play from '@carbon/icons/svg/32/play--filled--alt.svg';
+import SkipBack from '@carbon/icons/svg/32/skip--back--filled.svg';
+import SkipForward from '@carbon/icons/svg/32/skip--forward--filled.svg';
+import Stop from '@carbon/icons/svg/32/stop--filled--alt.svg';
+import Warning from '@carbon/icons/svg/32/warning--hex.svg';
+
+/** ボタン用アイコンの共通属性 */
+const icon = {
+  slot: 'icon',
+  width: 16,
+  height: 16,
+  fill: 'currentColor',
+  'aria-hidden': 'true',
+} as const;
+
+/** グリッドのカラム幅 */
+const full =
+  'cds--css-grid-column cds--sm:col-span-4 cds--md:col-span-8 cds--lg:col-span-16';
+const half =
+  'cds--css-grid-column cds--sm:col-span-4 cds--md:col-span-4 cds--lg:col-span-8';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Soundfont2 based Web Mabinogi MML Player written in JavaScript"
+    />
+    <meta name="keywords" content="mml, mabinogi, music macro language" />
+    <meta name="twitter:image" content={new URL('/icon.png', Astro.site)} />
+    <title>Mabinogi MML Emulator</title>
+    <link rel="icon" type="image/png" href="/icon.png" />
+    <link rel="preconnect" href="https://1.www.s81c.com" />
+    <link
+      rel="stylesheet"
+      href="https://1.www.s81c.com/common/carbon/plex/sans.css"
+    />
+    <link
+      rel="stylesheet"
+      href="https://1.www.s81c.com/common/carbon/plex/sans-jp.css"
+    />
+  </head>
+
+  <body>
+    <cds-header aria-label="Mabinogi MML Emulator">
+      <cds-skip-to-content href="#main-content"></cds-skip-to-content>
+      <cds-header-name href="./">Mabinogi MML Emulator</cds-header-name>
+      <cds-header-nav menu-bar-label="Mabinogi MML Emulator">
+        <cds-header-nav-item href="https://github.com/logue/MabiMmlEmu/">
+          GitHub
+        </cds-header-nav-item>
+      </cds-header-nav>
+    </cds-header>
+
+    <main id="main-content" class="cds--content">
+      <cds-stack gap="7">
+        <div class="cds--css-grid">
+          <div class={full}>
+            <cds-stack gap="5">
+              <h1 class="cds--type-productive-heading-05">
+                Mabinogi MML Emulator
+              </h1>
+              <p class="cds--type-body-01">
+                This program is an MML player that reproduces the MML played by
+                the playing skills of Nexon's online game "Mabinogi" on the Web.
+                It produces almost the same sound as the actual game sound.
+              </p>
+              <cds-inline-notification
+                id="info"
+                kind="info"
+                title="Initializing..."
+                low-contrast
+                hide-close-button
+              ></cds-inline-notification>
+            </cds-stack>
+          </div>
+
+          <div class={full}>
+            <cds-tabs value="player">
+              <cds-tab id="tab-player" target="panel-player" value="player">
+                Player
+              </cds-tab>
+              <cds-tab id="tab-option" target="panel-option" value="option">
+                Option
+              </cds-tab>
+            </cds-tabs>
+          </div>
+        </div>
+
+        <!-- Player -->
+        <div id="panel-player" role="tabpanel" aria-labelledby="tab-player">
+          <div class="cds--css-grid">
+            <div class={half}>
+              <cds-stack orientation="horizontal" gap="1">
+                <cds-icon-button id="prev" kind="ghost" size="lg" disabled>
+                  <SkipBack {...icon} />
+                  <span slot="tooltip-content">Previous</span>
+                </cds-icon-button>
+                <cds-icon-button id="play" kind="primary" size="lg" disabled>
+                  <Play {...icon} />
+                  <span slot="tooltip-content">Play</span>
+                </cds-icon-button>
+                <cds-icon-button id="stop" kind="ghost" size="lg" disabled>
+                  <Stop {...icon} />
+                  <span slot="tooltip-content">Stop</span>
+                </cds-icon-button>
+                <cds-icon-button id="next" kind="ghost" size="lg" disabled>
+                  <SkipForward {...icon} />
+                  <span slot="tooltip-content">Next</span>
+                </cds-icon-button>
+                <cds-icon-button id="panic" kind="ghost" size="lg" disabled>
+                  <Warning {...icon} />
+                  <span slot="tooltip-content">Panic (all sound off)</span>
+                </cds-icon-button>
+                <cds-icon-button id="download" kind="ghost" size="lg" disabled>
+                  <Download {...icon} />
+                  <span slot="tooltip-content">Download</span>
+                </cds-icon-button>
+              </cds-stack>
+              <template id="icon-play">
+                <Play {...icon} />
+              </template>
+              <template id="icon-pause">
+                <Pause {...icon} />
+              </template>
+            </div>
+            <div class={half}>
+              <cds-progress-bar
+                id="music-progress"
+                label="0:00:00 / 0:00:00"
+                helper-text="Tempo: 120"
+                max="100"
+                value="0"
+              ></cds-progress-bar>
+            </div>
+
+            <div class={half}>
+              <cds-select
+                id="files"
+                label-text="Sequence file"
+                disabled
+              ></cds-select>
+            </div>
+            <div class={half}>
+              <cds-select
+                id="zips"
+                label-text="Zip archive file"
+                disabled
+              ></cds-select>
+            </div>
+
+            <div class={half}>
+              <cds-text-input
+                id="music_title"
+                label="Title"
+                readonly
+              ></cds-text-input>
+            </div>
+            <div class={half}>
+              <cds-text-input
+                id="copyright"
+                label="Copyright"
+                readonly
+              ></cds-text-input>
+            </div>
+
+            <div class={half}>
+              <cds-slider
+                id="volume"
+                label-text="Master volume (%)"
+                min="0"
+                max="100"
+                step="1"
+                value="50"
+              >
+                <cds-slider-input
+                  type="number"
+                  aria-label="Master volume (%)"
+                ></cds-slider-input>
+              </cds-slider>
+            </div>
+            <div class={half}>
+              <cds-file-uploader
+                label-title="Local file"
+                label-description="Supported file types are .mml, .mms, .mmi, .ms2mml, .mid, .midi and .mld."
+              >
+                <cds-file-uploader-drop-container
+                  id="local-file"
+                  slot="drop-container"
+                  accept=".mml,.mms,.mmi,.ms2mml,.mid,.midi,.mld"
+                >
+                  Drag and drop a file here or click to select
+                </cds-file-uploader-drop-container>
+              </cds-file-uploader>
+            </div>
+          </div>
+        </div>
+
+        <!-- Option -->
+        <div
+          id="panel-option"
+          role="tabpanel"
+          aria-labelledby="tab-option"
+          hidden
+        >
+          <div class="cds--css-grid">
+            <div class={half}>
+              <cds-stack gap="6">
+                <cds-select
+                  id="engine"
+                  label-text="Sound source"
+                  helper-text="FlMML plays MML files only, without the soundfont."
+                  value="sf2"
+                >
+                  <cds-select-item value="sf2">
+                    SoundFont (sf2synth.js)
+                  </cds-select-item>
+                  <cds-select-item value="flmml">
+                    FlMML (flmml-on-html5)
+                  </cds-select-item>
+                </cds-select>
+                <cds-toggle
+                  id="random"
+                  label-text="Random"
+                  label-a="On"
+                  label-b="Off"
+                ></cds-toggle>
+                <cds-toggle
+                  id="playerloop"
+                  label-text="Loop"
+                  label-a="On"
+                  label-b="Off"
+                ></cds-toggle>
+              </cds-stack>
+            </div>
+            <div class={half}>
+              <cds-slider
+                id="tempo"
+                label-text="Tempo (magnification)"
+                min="0.1"
+                max="10"
+                step="0.1"
+                value="1"
+              >
+                <cds-slider-input
+                  type="number"
+                  aria-label="Tempo (magnification)"
+                ></cds-slider-input>
+              </cds-slider>
+            </div>
+          </div>
+        </div>
+
+        <div class="cds--css-grid">
+          <section class={full} aria-labelledby="heading-synth">
+            <cds-stack gap="5">
+              <h2 id="heading-synth" class="cds--type-productive-heading-03">
+                Synthesizer
+              </h2>
+              <div id="wml"></div>
+            </cds-stack>
+          </section>
+
+          <div class={half}>
+            <cds-textarea
+              id="text_event"
+              label="Text events"
+              rows="4"
+              readonly
+            ></cds-textarea>
+          </div>
+          <section class={half} aria-labelledby="heading-lyrics">
+            <cds-tile>
+              <cds-stack gap="3">
+                <h2 id="heading-lyrics" class="cds--type-productive-heading-01">
+                  Lyrics
+                </h2>
+                <p id="lyrics" class="cds--type-body-01"></p>
+              </cds-stack>
+            </cds-tile>
+          </section>
+
+          <footer class={full}>
+            <cds-stack gap="3">
+              <p class="cds--type-body-compact-01">
+                <cds-link
+                  inline
+                  href="https://github.com/logue/MabiMmlEmu"
+                >MabiMmlEmu</cds-link>
+                &copy; 2006-2013, 2015, 2018, 2019, 2022, 2023, 2025 by
+                <cds-link inline href="https://logue.dev/">Logue</cds-link>/
+                Licensed under the
+                <cds-link
+                  inline
+                  href="https://opensource.org/licenses/mit-license.php"
+                >MIT License</cds-link>
+              </p>
+              <p class="cds--type-legal-01">
+                The text, images, and other copyrights and all intellectual
+                property rights related to "Mabinogi" used in this program
+                belong to
+                <cds-link
+                  inline
+                  size="sm"
+                  href="https://jp.nexon.com/"
+                  target="_blank"
+                  rel="noopener"
+                >NEXON</cds-link>
+                and
+                <cds-link
+                  inline
+                  size="sm"
+                  href="https://www.nexon.com/"
+                  target="_blank"
+                  rel="noopener"
+                >NEXON Korea</cds-link>
+                (see also the NEXON Copyright Guidelines).
+              </p>
+            </cds-stack>
+          </footer>
+        </div>
+      </cds-stack>
+    </main>
+
+    <script>
+      import '../carbon';
+      import '../player';
+    </script>
+  </body>
+</html>
