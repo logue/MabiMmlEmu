@@ -1,8 +1,9 @@
-<!doctype html>
+---
+import playerScriptUrl from '../player.js?url';
+---
+
 <html
   lang="en"
-  xmlns="http://www.w3.org/1999/xhtml"
-  prefix="og: http://ogp.me/ns#"
   class="h-100"
 >
   <head>
@@ -417,7 +418,6 @@
                         type="checkbox"
                         class="form-check-input"
                         id="playerloop"
-                        onchange="player.setLoop(this.checked)"
                       />
                       <label class="form-check-label" for="playerloop">
                         <em class="bi bi-arrow-repeat"></em>
@@ -847,6 +847,25 @@
           <h2 class="card-header h5">Synthesyther</h2>
           <div class="card-body p-0" id="wml"></div>
         </div>
+
+        <div class="card mb-3">
+          <h2 class="card-header h5">Text Events</h2>
+          <div class="card-body">
+            <textarea
+              id="text_event"
+              class="form-control"
+              rows="4"
+              readonly="readonly"
+            ></textarea>
+          </div>
+        </div>
+
+        <div class="card mb-3">
+          <h2 class="card-header h5">Lyrics</h2>
+          <div class="card-body">
+            <div id="lyrics" class="small text-body-secondary"></div>
+          </div>
+        </div>
       </div>
     </main>
 
@@ -876,6 +895,6 @@
       </address>
     </footer>
     <!-- /container -->
-    <script type="module" src="/src/player.js"></script>
+    <script type="module" src={playerScriptUrl}></script>
   </body>
 </html>

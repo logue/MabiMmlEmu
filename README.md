@@ -11,10 +11,10 @@ See the [files directory according to the instructions](public/files/README.md) 
 If you're not sure, download the latest release and put the zipped MML file in the [files directory according to the instructions](public/files/README.md).
 
 1. Clone this project.
-2. Go project directory and type `yarn install`.
-3. Add your Zip archived MML files to `public/mmls` directory.
-4. Modify `index.json`.
-5. Type `yarn dev`.
+2. Go project directory and type `pnpm install`.
+3. Add your Zip archived MML files to `public/files` directory.
+4. Modify `public/files/index.json`.
+5. Type `pnpm dev`.
 
 ## Limitation
 

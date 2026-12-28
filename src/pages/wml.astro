@@ -1,0 +1,25 @@
+---
+import wmlScriptUrl from '../wml.js?url';
+---
+
+<html lang="en" data-bs-theme="auto">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Access-Control-Allow-Origin" content="*" />
+    <meta http-equiv="Access-Control-Allow-Methods" content="GET" />
+    <meta http-equiv="Access-Control-Allow-Headers" content="*" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Web Midi Link</title>
+  </head>
+
+  <body>
+    <div class="container-fluid">
+      <main>
+        <div id="placeholder"></div>
+      </main>
+    </div>
+    <script type="module" src={wmlScriptUrl}></script>
+  </body>
+</html>

@@ -32,7 +32,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   player.setTempoRate(document.getElementById('tempo').value);
   player.setMasterVolume(document.getElementById('volume').value * 16383);
   // WebMidiLink設定
-  player.setWebMidiLink(import.meta.env.VITE_WML_URL || './wml.html', 'wml');
+  player.setWebMidiLink(import.meta.env.VITE_WML_URL || './wml/', 'wml');
 
   /** @type {HTMLButtonElement[]} */
   const triggerTabList = [].slice.call(
@@ -128,6 +128,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     const value = e.target.value;
     player.setMasterVolume(value * 16383);
     document.getElementById('volume_value').innerText = value;
+  });
+
+  // ループ設定
+  document.getElementById('playerloop').addEventListener('change', e => {
+    player.setLoop(e.target.checked);
   });
 
   // 前に戻るボタン
@@ -447,7 +452,10 @@ function handleInput(filename, buffer) {
   // テキストを初期化
   document.getElementById('music_title').value = '';
   document.getElementById('copyright').value = '';
-  document.getElementById('text_event').value = '';
+  const textEvent = document.getElementById('text_event');
+  if (textEvent) {
+    textEvent.value = '';
+  }
   document.title = 'Mabinogi MML Player';
 
   switch (filename.split('.').pop().toLowerCase()) {
@@ -534,7 +542,7 @@ window.onmessage = e => {
       playButton.innerHTML = '<em class="bi bi-play-fill"></em>';
       playButton.classList.add('btn-primary');
       playButton.classList.remove('btn-success');
-      if (document.getElementById('random').chcked) {
+      if (document.getElementById('random').checked) {
         randomPlay();
       } else {
         const files = document.getElementById('files');
@@ -634,7 +642,10 @@ setInterval(() => {
       }
     }
     if (parentTextEvent !== player.getTextEvent()) {
-      document.getElementById('text_event').value = player.getTextEvent();
+      const textEvent = document.getElementById('text_event');
+      if (textEvent) {
+        textEvent.value = player.getTextEvent();
+      }
     }
 
     parentLyrics = player.getLyrics();
