@@ -16,6 +16,15 @@ If you're not sure, download the latest release and put the zipped MML file in t
 4. Modify `public/files/index.json`.
 5. Type `pnpm dev`.
 
+## Deploy
+
+The site is deployed to Cloudflare Workers (static assets) with the settings in [cloudflare.config.ts](cloudflare.config.ts).
+
+1. Sign in with `pnpm exec cf auth login`.
+2. Type `pnpm run deploy`.
+
+To deploy your own fork, change `name` and `domains` in `cloudflare.config.ts` and `site` in `astro.config.mjs`. The SoundFont is loaded from `assets.logue.dev`, which only accepts requests from the author's domains and localhost, so set `VITE_SOUNDFONT_URL` in `.env` to your own file.
+
 ## Limitation
 
 Many of the sound sources added after 2014 (electric guitar, drums, etc.) cannot be played correctly. I think it's probably due to a problem with [sf2synth.js](https://github.com/logue/sf2synth.js) that I can't parse the global definition for each instrument in the SoundFont file, but I can't afford to fix it.

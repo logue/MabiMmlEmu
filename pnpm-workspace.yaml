@@ -25,6 +25,8 @@ allowBuilds:
   esbuild: true
   sharp: true
   unrs-resolver: true
+  # バイナリは依存パッケージで入るため、postinstallは不要
+  workerd: false
 minimumReleaseAgeExclude:
   - '@logue/sf2synth@0.11.0'
 catalog:

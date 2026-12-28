@@ -33,6 +33,7 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
+    "deploy": "astro build && cf deploy ./dist",
     "build:clean": "rimraf dist",
     "lint": "vp lint . --fix && prettier . --write",
     "preview": "astro preview",
@@ -50,6 +51,7 @@
   },
   "devDependencies": {
     "astro": "^7.5.3",
+    "cf": "^1.4.0",
     "esbuild": "^0.28.2",
     "globals": "^17.15.1",
     "husky": "^9.1.7",

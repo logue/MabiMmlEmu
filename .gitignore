@@ -6,3 +6,4 @@
 /src/meta.js
 .env
 /.astro
+/.cloudflare
