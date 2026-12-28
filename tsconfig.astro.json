@@ -1,0 +1,11 @@
+{
+  // .astroも含めた型チェック用。
+  // vp checkはcontentMappersのあるtsconfig.jsonを読み込めないため、分けている
+  "extends": "./tsconfig.json",
+  "contentMappers": [
+    {
+      "package": "@astrojs/ts-content-mapper",
+      "extensions": [".astro"]
+    }
+  ]
+}

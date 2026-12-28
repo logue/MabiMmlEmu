@@ -35,7 +35,7 @@
     "build": "astro build",
     "deploy": "astro build && cf deploy ./dist",
     "build:clean": "rimraf dist",
-    "typecheck": "astro sync && tsc --noEmit",
+    "typecheck": "astro sync && tsc -p tsconfig.astro.json --noEmit --runExternalCode",
     "lint": "vp lint . --fix && prettier . --write",
     "preview": "astro preview",
     "prepare": "husky"
@@ -51,6 +51,7 @@
     "streamsaver": "^2.0.6"
   },
   "devDependencies": {
+    "@astrojs/ts-content-mapper": "^0.2.1",
     "@types/streamsaver": "^2.0.5",
     "astro": "^7.5.3",
     "cf": "^1.4.0",
