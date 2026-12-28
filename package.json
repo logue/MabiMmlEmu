@@ -33,7 +33,9 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
-    "deploy": "astro build && cf deploy ./dist",
+    "build:worker": "astro build && wrangler build --experimental-new-config --experimental-cf-build-output",
+    "preview:worker": "astro build && wrangler dev --experimental-new-config",
+    "deploy": "pnpm run build:worker && cf deploy --prebuilt",
     "build:clean": "rimraf dist",
     "typecheck": "astro sync && tsc -p tsconfig.astro.json --noEmit --runExternalCode",
     "test": "vp test run",
@@ -54,6 +56,7 @@
   },
   "devDependencies": {
     "@astrojs/ts-content-mapper": "^0.2.1",
+    "@cloudflare/workers-types": "^5.20261223.1",
     "@types/streamsaver": "^2.0.5",
     "astro": "^7.5.3",
     "cf": "^1.4.0",
@@ -70,7 +73,8 @@
     "vite": "catalog:",
     "vite-plugin-banner": "^0.8.1",
     "vite-plugin-checker": "^1.2.0",
-    "vite-plus": "catalog:"
+    "vite-plus": "catalog:",
+    "wrangler": "^4.177.0"
   },
   "husky": {
     "hooks": {

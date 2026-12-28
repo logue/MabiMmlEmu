@@ -26,16 +26,29 @@ The sound source can be switched in the Option tab.
 ## Development
 
 - `pnpm run typecheck` type-checks the TypeScript and `.astro` files.
-- `pnpm run test` runs the tests. Cloudflare (the static assets and the SoundFont on R2) is mocked, so no network access or account is needed.
+- `pnpm run preview:worker` runs the site in a local Workers runtime with an empty local R2 bucket.
+- `pnpm run test` runs the tests. Cloudflare (the Worker's R2 bucket, the static assets and the SoundFont) is mocked, so no network access or account is needed.
 
 ## Deploy
 
-The site is deployed to Cloudflare Workers (static assets) with the settings in [cloudflare.config.ts](cloudflare.config.ts).
+The site is deployed to Cloudflare Workers with the settings in [cloudflare.config.ts](cloudflare.config.ts).
 
 1. Sign in with `pnpm exec cf auth login`.
 2. Type `pnpm run deploy`.
 
-To deploy your own fork, change `name` and `domains` in `cloudflare.config.ts` and `site` in `astro.config.ts`. The SoundFont is loaded from `assets.logue.dev`, which only accepts requests from the author's domains and localhost, so set `VITE_SOUNDFONT_URL` in `.env` to your own file.
+Always deploy with this script. A plain `cf deploy` builds only the static site and leaves out the Worker.
+
+### MML archives on R2
+
+[src/worker.ts](src/worker.ts) serves `/files/` from `mabimml/files/` in the R2 bucket. Zip files uploaded there appear in the player without a new deploy, named after the file. `index.json` is not needed. When the folder has no zip files, the files in `public/files` are used.
+
+```sh
+pnpm exec wrangler r2 object put "logue-dev-assets/mabimml/files/My songs.zip" --file "My songs.zip" --remote
+```
+
+### Forks
+
+To deploy your own fork, change `name`, `domains` and the bucket `name` in `cloudflare.config.ts` and `site` in `astro.config.ts`. The SoundFont is loaded from `assets.logue.dev`, which only accepts requests from the author's domains and localhost, so set `VITE_SOUNDFONT_URL` in `.env` to your own file.
 
 ## Limitation
 

@@ -7,3 +7,4 @@
 .env
 /.astro
 /.cloudflare
+/.wrangler

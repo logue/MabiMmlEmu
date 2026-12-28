@@ -312,19 +312,13 @@ function setItems(select: CDSSelect, items: SelectItem[]): void {
 }
 
 /**
- * 書庫を取得する。取得済みの場合はキャッシュを使用する
+ * 書庫を取得する。取得済みで更新がなければ、ブラウザのキャッシュが使われる
  */
 async function fetchArchive(url: string): Promise<Blob> {
-  const cache = await window.caches?.open('zips');
-  const cached = await cache?.match(url);
-  if (cached) {
-    return cached.blob();
-  }
-  const response = await fetch(url, { credentials: 'include' });
+  const response = await fetch(url);
   if (!response.ok) {
     throw new Error(`Could not load ${url} (${response.status})`);
   }
-  await cache?.put(url, response.clone());
   return response.blob();
 }
 
@@ -467,7 +461,7 @@ async function main(): Promise<void> {
   const list: Record<string, string>[] = await response.json();
   const archives = list
     .flatMap(item => Object.entries(item))
-    .map(([text, file]) => ({ text, value: base + file }));
+    .map(([text, file]) => ({ text, value: base + encodeURIComponent(file) }));
   setItems(zips, archives);
 
   const requested = archives.find(({ value }) => value === params.zip);

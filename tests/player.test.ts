@@ -7,7 +7,7 @@ import {
   it,
   vi,
 } from 'vite-plus/test';
-import { mockCaches, mockCloudflare } from './mocks/cloudflare';
+import { mockCloudflare } from './mocks/cloudflare';
 
 const ARCHIVE = '/files/3MLE_Sample.zip';
 
@@ -166,7 +166,6 @@ beforeEach(() => {
   smf.pause = true;
   smf.position = 0;
   buildPage();
-  mockCaches();
 });
 
 afterEach(() => {
@@ -186,15 +185,17 @@ describe('起動', () => {
     expect(songs()).toContain($('files').value);
   });
 
-  it('2回目の起動では、書庫をキャッシュから読み込む', async () => {
-    const fetchMock = mockCloudflare();
-    await start();
-    vi.resetModules();
-    buildPage();
+  it('R2に置いた書庫を開く', async () => {
+    const zip = readFileSync(`${process.cwd()}/public${ARCHIVE}`);
+    const fetchMock = mockCloudflare(
+      new Map([['mabimml/files/曲 #1.zip', new Uint8Array(zip)]])
+    );
     await start();
 
-    const urls = fetchMock.mock.calls.map(([url]) => url);
-    expect(urls.filter(url => url === ARCHIVE)).toHaveLength(1);
+    const url = '/files/%E6%9B%B2%20%231.zip';
+    expect($('zips').value).toBe(url);
+    expect($('zips').textContent).toBe('曲 #1');
+    expect(fetchMock.mock.calls.map(([input]) => input)).toContain(url);
   });
 
   it('書庫を取得できなければ、エラーを表示する', async () => {
