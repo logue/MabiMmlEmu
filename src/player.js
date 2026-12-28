@@ -53,8 +53,19 @@ const synthReady = new Promise(resolve => {
     if (source !== player.getWebMidiLink()?.contentWindow) {
       return;
     }
-    if (data === 'link,progress') {
-      notify('info', 'Loading soundfont...');
+    if (typeof data !== 'string') {
+      return;
+    }
+    const [, command, ...args] = data.split(',');
+    if (command === 'progress') {
+      const [received, total] = args.map(Number);
+      notify(
+        'info',
+        'Loading soundfont...',
+        total ? `${Math.floor((received / total) * 100)}%` : ''
+      );
+    } else if (command === 'error') {
+      notify('error', 'Error', args.join(','));
     } else if (data === 'link,ready') {
       transport.forEach(e => (e.disabled = false));
       notify('success', 'Ready');
