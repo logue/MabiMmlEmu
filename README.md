@@ -23,7 +23,7 @@ The site is deployed to Cloudflare Workers (static assets) with the settings in 
 1. Sign in with `pnpm exec cf auth login`.
 2. Type `pnpm run deploy`.
 
-To deploy your own fork, change `name` and `domains` in `cloudflare.config.ts` and `site` in `astro.config.mjs`. The SoundFont is loaded from `assets.logue.dev`, which only accepts requests from the author's domains and localhost, so set `VITE_SOUNDFONT_URL` in `.env` to your own file.
+To deploy your own fork, change `name` and `domains` in `cloudflare.config.ts` and `site` in `astro.config.ts`. The SoundFont is loaded from `assets.logue.dev`, which only accepts requests from the author's domains and localhost, so set `VITE_SOUNDFONT_URL` in `.env` to your own file.
 
 ## Limitation
 

@@ -1,3 +1,12 @@
+import type CDSIconButton from '@carbon/web-components/es/components/icon-button/icon-button.js';
+import type { NOTIFICATION_KIND } from '@carbon/web-components/es/components/notification/defs.js';
+import type CDSInlineNotification from '@carbon/web-components/es/components/notification/inline-notification.js';
+import type CDSProgressBar from '@carbon/web-components/es/components/progress-bar/progress-bar.js';
+import type CDSSelect from '@carbon/web-components/es/components/select/select.js';
+import type CDSSlider from '@carbon/web-components/es/components/slider/slider.js';
+import type CDSTextInput from '@carbon/web-components/es/components/text-input/text-input.js';
+import type CDSTextarea from '@carbon/web-components/es/components/textarea/textarea.js';
+import type CDSToggle from '@carbon/web-components/es/components/toggle/toggle.js';
 import SMF from '@logue/smfplayer';
 import * as zip from '@zip.js/zip.js';
 import QueryString from 'query-string';
@@ -6,22 +15,50 @@ import { createWriteStream } from 'streamsaver';
 /** 書庫から読み込む対象とする拡張子 */
 const availableExts = ['.mml', '.mms', '.mmi', '.ms2mml'];
 
-/**
- * @param {string} id
- * @returns {any} Carbon Web Componentsの要素
- */
-const $ = id => document.getElementById(id);
+/** 選択肢の項目 */
+interface SelectItem {
+  text: string;
+  value: string;
+}
 
-const info = $('info');
-const files = $('files');
-const zips = $('zips');
-const playButton = $('play');
-const progress = $('music-progress');
+/** IDから要素を取得する。型は呼び出し側で指定する */
+function $<T extends HTMLElement = HTMLElement>(id: string): T {
+  const element = document.getElementById(id);
+  if (!element) {
+    throw new Error(`#${id} is not found.`);
+  }
+  return element as T;
+}
+
+/** Carbon Web Componentsの独自イベントを受け取る */
+function on<T>(
+  element: HTMLElement,
+  type: string,
+  handler: (detail: T) => void
+): void {
+  element.addEventListener(type, e => handler((e as CustomEvent<T>).detail));
+}
+
+const info = $<CDSInlineNotification>('info');
+const files = $<CDSSelect>('files');
+const zips = $<CDSSelect>('zips');
+const playButton = $<CDSIconButton>('play');
+const downloadButton = $<CDSIconButton>('download');
+const progress = $<CDSProgressBar>('music-progress');
+const volume = $<CDSSlider>('volume');
+const random = $<CDSToggle>('random');
+const loop = $<CDSToggle>('playerloop');
+const musicTitle = $<CDSTextInput>('music_title');
+const copyright = $<CDSTextInput>('copyright');
+const textEvent = $<CDSTextarea>('text_event');
+const lyrics = $('lyrics');
 
 /** 音源の準備ができるまで操作できないボタン */
-const transport = ['prev', 'play', 'stop', 'next', 'panic'].map($);
+const transport = ['prev', 'play', 'stop', 'next', 'panic'].map(id =>
+  $<CDSIconButton>(id)
+);
 /** 書庫の読み込み中は操作できない項目 */
-const archiveControls = [files, zips, $('download')];
+const archiveControls = [files, zips, downloadButton];
 
 /** 起動時のURLで指定された曲 */
 const params = QueryString.parse(window.location.hash);
@@ -38,8 +75,8 @@ const player = new SMF.Player(
   new URL(wmlUrl, window.location.href).origin
 );
 
-/** @type {import('@zip.js/zip.js').FileEntry[]} 選択中の書庫に含まれるファイル */
-let entries = [];
+/** 選択中の書庫に含まれるファイル */
+let entries: zip.FileEntry[] = [];
 
 /** 曲が読み込まれているか */
 let isLoaded = false;
@@ -48,87 +85,93 @@ let isLoaded = false;
 let isPlaying = false;
 
 /** 音源の準備が完了したら解決される */
-const synthReady = new Promise(resolve => {
-  window.addEventListener('message', ({ data, source }) => {
-    if (source !== player.getWebMidiLink()?.contentWindow) {
-      return;
+const synthReady = new Promise<void>(resolve => {
+  window.addEventListener(
+    'message',
+    ({ data, source }: MessageEvent<unknown>) => {
+      if (source !== player.getWebMidiLink()?.contentWindow) {
+        return;
+      }
+      if (typeof data !== 'string') {
+        return;
+      }
+      const [, command, ...args] = data.split(',');
+      if (command === 'progress') {
+        const [received, total] = args.map(Number);
+        notify(
+          'info',
+          'Loading soundfont...',
+          total ? `${Math.floor((received / total) * 100)}%` : ''
+        );
+      } else if (command === 'error') {
+        notify('error', 'Error', args.join(','));
+      } else if (data === 'link,ready') {
+        transport.forEach(e => (e.disabled = false));
+        notify('success', 'Ready');
+        // シンセサイザーの表示後の高さに、smfplayer.js側でIFRAMEを合わせる
+        window.dispatchEvent(new Event('resize'));
+        resolve();
+      }
     }
-    if (typeof data !== 'string') {
-      return;
-    }
-    const [, command, ...args] = data.split(',');
-    if (command === 'progress') {
-      const [received, total] = args.map(Number);
-      notify(
-        'info',
-        'Loading soundfont...',
-        total ? `${Math.floor((received / total) * 100)}%` : ''
-      );
-    } else if (command === 'error') {
-      notify('error', 'Error', args.join(','));
-    } else if (data === 'link,ready') {
-      transport.forEach(e => (e.disabled = false));
-      notify('success', 'Ready');
-      // シンセサイザーの表示後の高さに、smfplayer.js側でIFRAMEを合わせる
-      window.dispatchEvent(new Event('resize'));
-      resolve(true);
-    }
-  });
+  );
 });
 
 /**
  * 通知欄の更新
- *
- * @param {'info' | 'success' | 'error'} kind
- * @param {string} title
- * @param {string} subtitle
  */
-function notify(kind, title, subtitle = '') {
-  info.kind = kind;
+function notify(
+  kind: 'info' | 'success' | 'error',
+  title: string,
+  subtitle = ''
+): void {
+  info.kind = kind as NOTIFICATION_KIND;
   info.title = title;
   info.subtitle = subtitle;
 }
 
 /**
  * 非同期処理の失敗を通知欄に表示する
- *
- * @param {Promise<unknown>} promise
  */
-function run(promise) {
-  promise.catch(error => {
+function run(promise: Promise<unknown>): void {
+  promise.catch((error: unknown) => {
     console.error(error);
-    notify('error', 'Error', error.message);
+    notify(
+      'error',
+      'Error',
+      error instanceof Error ? error.message : String(error)
+    );
   });
 }
 
 /**
  * 再生ボタンの表示を切り替える
- *
- * @param {boolean} playing
  */
-function setPlaying(playing) {
+function setPlaying(playing: boolean): void {
   if (isPlaying === playing) {
     return;
   }
   isPlaying = playing;
   playButton
     .querySelector('[slot="icon"]')
-    .replaceWith(
-      $(playing ? 'icon-pause' : 'icon-play').content.cloneNode(true)
+    ?.replaceWith(
+      $<HTMLTemplateElement>(
+        playing ? 'icon-pause' : 'icon-play'
+      ).content.cloneNode(true)
     );
-  playButton.querySelector('[slot="tooltip-content"]').textContent = playing
-    ? 'Pause'
-    : 'Play';
+  const tooltip = playButton.querySelector('[slot="tooltip-content"]');
+  if (tooltip) {
+    tooltip.textContent = playing ? 'Pause' : 'Play';
+  }
 }
 
 /** 再生 */
-function play() {
+function play(): void {
   player.play();
   setPlaying(true);
 }
 
 /** 一時停止 */
-function pause() {
+function pause(): void {
   player.stop();
   // 予約済みのイベントが残っていると、すぐ再開したときに二重に再生される
   window.clearTimeout(player.timer);
@@ -137,26 +180,26 @@ function pause() {
 }
 
 /** マスターボリュームの反映 */
-function applyVolume() {
-  player.setMasterVolume(Math.round((Number($('volume').value) / 100) * 16383));
+function applyVolume(): void {
+  player.setMasterVolume(Math.round((Number(volume.value) / 100) * 16383));
 }
 
 /**
  * MML/MIDI/MLDファイルを読み込んで再生する
  *
- * @param {string} filename ファイル名
- * @param {Uint8Array} buffer ファイルの中身
+ * @param filename ファイル名
+ * @param buffer ファイルの中身
  */
-async function playBuffer(filename, buffer) {
+async function playBuffer(filename: string, buffer: Uint8Array): Promise<void> {
   await synthReady;
 
   pause();
   player.sendAllSoundOff();
   player.sendGmReset();
-  $('text_event').value = '';
-  $('lyrics').innerText = '';
+  textEvent.value = '';
+  lyrics.innerText = '';
 
-  switch (filename.split('.').pop().toLowerCase()) {
+  switch (filename.split('.').pop()?.toLowerCase()) {
     case 'midi':
     case 'mid':
       // Load MIDI file
@@ -189,17 +232,15 @@ async function playBuffer(filename, buffer) {
   applyVolume();
   play();
 
-  $('music_title').value = player.getSequenceName(1);
-  $('copyright').value = player.getCopyright();
+  musicTitle.value = player.getSequenceName() ?? '';
+  copyright.value = player.getCopyright() ?? '';
   notify('success', 'Now playing', filename);
 }
 
 /**
  * 書庫のファイルを展開する
- *
- * @param {string} filename
  */
-async function extract(filename) {
+async function extract(filename: string): Promise<Uint8Array> {
   const entry = entries.find(e => e.filename === filename);
   if (!entry) {
     throw new Error(`"${filename}" is not found.`);
@@ -209,10 +250,8 @@ async function extract(filename) {
 
 /**
  * 書庫の曲を再生する
- *
- * @param {string} filename
  */
-async function playEntry(filename) {
+async function playEntry(filename: string): Promise<void> {
   files.value = filename;
   await playBuffer(filename, await extract(filename));
 
@@ -226,10 +265,8 @@ async function playEntry(filename) {
 
 /**
  * 選択中の曲から相対位置にある曲を再生する（端では反対側に戻る）
- *
- * @param {number} offset
  */
-async function playOffset(offset) {
+async function playOffset(offset: number): Promise<void> {
   if (entries.length === 0) {
     return;
   }
@@ -239,7 +276,7 @@ async function playOffset(offset) {
 }
 
 /** 今と違う曲をランダムに再生する */
-function playRandom() {
+function playRandom(): Promise<void> {
   // 1～(曲数-1)だけずらすことで、同じ曲が続かないようにする
   const offset = 1 + Math.floor(Math.random() * (entries.length - 1));
   return playOffset(offset);
@@ -247,11 +284,8 @@ function playRandom() {
 
 /**
  * 選択肢を入れ替える
- *
- * @param {any} select
- * @param {{ text: string, value: string }[]} items
  */
-function setItems(select, items) {
+function setItems(select: CDSSelect, items: SelectItem[]): void {
   select.replaceChildren(
     ...items.map(({ text, value }) => {
       const item = document.createElement('cds-select-item');
@@ -264,10 +298,8 @@ function setItems(select, items) {
 
 /**
  * 書庫を取得する。取得済みの場合はキャッシュを使用する
- *
- * @param {string} url
  */
-async function fetchArchive(url) {
+async function fetchArchive(url: string): Promise<Blob> {
   const cache = await window.caches?.open('zips');
   const cached = await cache?.match(url);
   if (cached) {
@@ -283,10 +315,8 @@ async function fetchArchive(url) {
 
 /**
  * 書庫を開いて曲の一覧を表示する
- *
- * @param {string} url
  */
-async function openArchive(url) {
+async function openArchive(url: string): Promise<void> {
   archiveControls.forEach(e => (e.disabled = true));
   try {
     const reader = new zip.ZipReader(
@@ -294,7 +324,7 @@ async function openArchive(url) {
     );
     const all = await reader.getEntries({ filenameEncoding: 'shift_jis' });
     entries = all.filter(
-      entry =>
+      (entry): entry is zip.FileEntry =>
         !entry.directory &&
         availableExts.some(ext => entry.filename.toLowerCase().endsWith(ext))
     );
@@ -311,7 +341,7 @@ async function openArchive(url) {
 }
 
 /** 選択中の曲をダウンロードする */
-async function download() {
+async function download(): Promise<void> {
   const filename = files.value;
   const bytes = await extract(filename);
   const writer = createWriteStream(filename, {
@@ -322,11 +352,11 @@ async function download() {
 }
 
 /** 曲の終了時に、設定に応じて次の曲へ進む */
-function onEnd() {
+function onEnd(): void {
   setPlaying(false);
-  if ($('playerloop').checked) {
+  if (loop.checked) {
     play();
-  } else if ($('random').checked) {
+  } else if (random.checked) {
     run(playRandom());
   } else {
     run(playOffset(1));
@@ -334,7 +364,7 @@ function onEnd() {
 }
 
 /** 再生位置や歌詞などの表示を更新する */
-function update() {
+function update(): void {
   if (!isLoaded) {
     return;
   }
@@ -344,10 +374,9 @@ function update() {
   progress.value = length ? Math.floor((position / length) * 100) : 0;
   progress.label = `${player.getTime()} / ${player.getTotalTime()}`;
   progress.helperText = `Tempo: ${player.getTempo()}`;
-  $('text_event').value = player.getTextEvent();
+  textEvent.value = player.getTextEvent() ?? '';
   // @see https://jp.yamaha.com/files/download/other_assets/7/321757/xfspc.pdf
-  $('lyrics').innerText = player
-    .getLyrics()
+  lyrics.innerText = (player.getLyrics() ?? '')
     .replace(/\//g, '\n') // 改行
     .replace(/>/g, '    ') // インデント
     .replace(/&m/g, '👨‍🎤') // 男性歌手
@@ -360,7 +389,7 @@ function update() {
 }
 
 /** 操作の割り当て */
-function bindEvents() {
+function bindEvents(): void {
   $('prev').addEventListener('click', () => run(playOffset(-1)));
   $('next').addEventListener('click', () => run(playOffset(1)));
   playButton.addEventListener('click', () => {
@@ -380,23 +409,22 @@ function bindEvents() {
     window.history.pushState(null, '', window.location.pathname);
   });
   $('panic').addEventListener('click', () => player.sendAllSoundOff());
-  $('download').addEventListener('click', () => run(download()));
+  downloadButton.addEventListener('click', () => run(download()));
 
-  files.addEventListener('cds-select-selected', e =>
-    run(playEntry(e.detail.value))
+  on<{ value: string }>(files, 'cds-select-selected', ({ value }) =>
+    run(playEntry(value))
   );
-  zips.addEventListener('cds-select-selected', e =>
-    run(openArchive(e.detail.value))
+  on<{ value: string }>(zips, 'cds-select-selected', ({ value }) =>
+    run(openArchive(value))
   );
-  $('volume').addEventListener('cds-slider-changed', applyVolume);
-  $('tempo').addEventListener('cds-slider-changed', e =>
-    player.setTempoRate(Number(e.detail.value))
+  volume.addEventListener('cds-slider-changed', applyVolume);
+  on<{ value: number }>($('tempo'), 'cds-slider-changed', ({ value }) =>
+    player.setTempoRate(Number(value))
   );
-  $('local-file').addEventListener(
+  on<{ addedFiles: File[] }>(
+    $('local-file'),
     'cds-file-uploader-drop-container-changed',
-    e => {
-      /** @type {File | undefined} */
-      const file = e.detail.addedFiles[0];
+    ({ addedFiles: [file] }) => {
       if (file) {
         run(
           file
@@ -409,7 +437,7 @@ function bindEvents() {
 }
 
 /** メイン処理 */
-async function main() {
+async function main(): Promise<void> {
   bindEvents();
   applyVolume();
   notify('info', 'Loading soundfont...');
@@ -417,8 +445,8 @@ async function main() {
   window.setInterval(update, 600);
 
   const base = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/files/`;
-  /** @type {Record<string, string>[]} */
-  const list = await fetch(`${base}index.json`).then(r => r.json());
+  const response = await fetch(`${base}index.json`);
+  const list: Record<string, string>[] = await response.json();
   const archives = list
     .flatMap(item => Object.entries(item))
     .map(([text, file]) => ({ text, value: base + file }));
@@ -440,22 +468,13 @@ async function main() {
 
 run(main());
 
-if (import.meta.env.VITE_GOOGLE_ANALYTICS_ID) {
-  // Global site tag (gtag.js) - Google Analytics
-  ((w, d, s, l, i) => {
-    w[l] = w[l] || [];
-    w[l].push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
-    const f = d.getElementsByTagName(s)[0];
-    const j = d.createElement(s);
-    const dl = l !== 'dataLayer' ? '&l=' + l : '';
-    j.async = true;
-    j.src = 'https://www.googletagmanager.com/gtm.js?id=' + i + dl;
-    f.parentNode.insertBefore(j, f);
-  })(
-    window,
-    document,
-    'script',
-    'dataLayer',
-    import.meta.env.VITE_GOOGLE_ANALYTICS_ID
-  );
+const gtmId = import.meta.env.VITE_GOOGLE_ANALYTICS_ID;
+if (gtmId) {
+  // Google Tag Manager
+  window.dataLayer ??= [];
+  window.dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' });
+  const script = document.createElement('script');
+  script.async = true;
+  script.src = `https://www.googletagmanager.com/gtm.js?id=${encodeURIComponent(gtmId)}`;
+  document.head.append(script);
 }

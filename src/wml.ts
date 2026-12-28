@@ -8,15 +8,16 @@ const soundfontUrl =
 
 const CACHE_NAME = 'soundfont';
 
-const placeholder = document.getElementById('placeholder');
+/** シンセサイザーの表示先。読み込み状況の表示にも使用する */
+const placeholder = document.querySelector<HTMLDivElement>('#placeholder')!;
 
 /**
  * 読み込み状況を表示し、埋め込み元のプレイヤーにも通知する
  *
- * @param {number} received 受信済みのバイト数
- * @param {number} total 全体のバイト数（不明な場合は0）
+ * @param received 受信済みのバイト数
+ * @param total 全体のバイト数（不明な場合は0）
  */
-function onProgress(received, total) {
+function onProgress(received: number, total: number): void {
   const mib = Math.floor(received / 1024 ** 2);
   const text = total
     ? `${Math.floor((received / total) * 100)}%`
@@ -27,11 +28,8 @@ function onProgress(received, total) {
 
 /**
  * 音源をダウンロードする
- *
- * @param {string} url
- * @returns {Promise<Response>}
  */
-async function download(url) {
+async function download(url: string): Promise<Response> {
   const response = await fetch(url);
   if (!response.ok || !response.body) {
     throw new Error(`Could not load the soundfont (${response.status})`);
@@ -40,7 +38,7 @@ async function download(url) {
   const total = Number(response.headers.get('Content-Length')) || 0;
   let received = 0;
   let notified = 0;
-  const counter = new TransformStream({
+  const counter = new TransformStream<Uint8Array, Uint8Array>({
     transform(chunk, controller) {
       received += chunk.byteLength;
       controller.enqueue(chunk);
@@ -58,11 +56,8 @@ async function download(url) {
 
 /**
  * 音源を取得する。サイズが大きいため、一度取得したものはキャッシュから読み込む
- *
- * @param {string} url
- * @returns {Promise<ArrayBuffer>}
  */
-async function loadSoundfont(url) {
+async function loadSoundfont(url: string): Promise<ArrayBuffer> {
   const cache = await window.caches?.open(CACHE_NAME);
   const cached = await cache?.match(url);
   if (cached) {
@@ -79,7 +74,7 @@ async function loadSoundfont(url) {
   return buffer;
 }
 
-async function main() {
+async function main(): Promise<void> {
   const wml = new SoundFont.WebMidiLink({
     drawSynth: true,
     placeholder: 'placeholder',
@@ -91,8 +86,9 @@ async function main() {
   wml.setupByBuffer(await loadSoundfont(soundfontUrl));
 }
 
-main().catch(error => {
+main().catch((error: unknown) => {
+  const message = error instanceof Error ? error.message : String(error);
   console.error(error);
-  placeholder.textContent = error.message;
-  window.parent.postMessage(`link,error,${error.message}`, '*');
+  placeholder.textContent = message;
+  window.parent.postMessage(`link,error,${message}`, '*');
 });

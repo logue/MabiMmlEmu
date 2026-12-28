@@ -1,3 +1,13 @@
+/** 1パート分のMML */
+export interface MabiMmlPart {
+  /** 楽器番号 */
+  inst?: number;
+  /** パンポット */
+  pan: number;
+  /** メロディ、和音1、和音2 */
+  mml: string[];
+}
+
 /**
  * @classdesc MabiMML 2 FLMML Converter
  *
@@ -8,7 +18,7 @@
  */
 export default class MabiMml2Flmml {
   /** Mabinogi Insturment to FLMML instrument */
-  dls2flmml = {
+  dls2flmml: Record<number, string> = {
     0: '@3 @W32 @E1,0,24,80,16 @F1,32,72,24', // Lute
     1: '@3 @W16 @E1,0,24,96,16 @F1,32,64,48', // Ukulele
     2: '@3 @W24 @E1,0,48,36,12 @F1,32,64,64', // Mandorin
@@ -117,124 +127,107 @@ export default class MabiMml2Flmml {
   /**
    * Constructor.
    *
-   * @param {*} param
-   * @constructor
+   * @param param 変換するパートの一覧
    */
-  constructor(param) {
+  constructor(param: MabiMmlPart[]) {
     let ret = '';
     let header = '/** Setup **/' + '\n';
-    let track = 0;
     // FM音源用定義を展開
     //	header += fm_inst + "\n";
-    for (let i = 0; i < param.length; i++) {
-      // iの値はパート用番号として流用
-      const p = param[i];
+    param.forEach((p, i) => {
       const inst =
         p.inst && p.inst >= 0 && p.inst < 128 ? Math.round(p.inst) : 0;
 
-      track = i + 1;
-      if (!p.mml[0] && !p.mml[1] && !p.mml[2]) continue; // MMLが入っていない場合スキップ
+      const track = i + 1;
+      if (!p.mml[0] && !p.mml[1] && !p.mml[2]) return; // MMLが入っていない場合スキップ
       ret += `/** ${track} **/` + '\n';
       header += `$track${track} = ${this.dls2flmml[inst]} @P${p.pan} v8l4o${this.default_octave};\n`;
 
       if (inst >= 65) {
         // ドラムの場合、メロディ→和音１という順にMMLが再生される。和音２は無視
-        const drumMml = p.mml[0] + p.mml[1];
-        const isDram = inst !== 77;
-        ret += `$track${track} ${this.flmml_track(drumMml, isDram)};\n`;
+        const drumMml = (p.mml[0] ?? '') + (p.mml[1] ?? '');
+        const isDrum = inst !== 77;
+        ret += `$track${track} ${this.flmml_track(drumMml, isDrum)};\n`;
       } else {
-        for (let part = 0; part < p.mml.length; part++) {
-          ret += `$track${track} ${this.flmml_track(p.mml[part], false)};\n`;
+        for (const mml of p.mml) {
+          ret += `$track${track} ${this.flmml_track(mml, false)};\n`;
         }
       }
 
       this.mml = header + ret;
-    }
+    });
   }
 
   /**
    * Convert MML Track
-   * @param {string} mml
-   * @param {boolean} isDrum
-   * @return {string}
    */
-  flmml_track(mml, isDrum) {
-    const offset = 1; // 1オクターブ高くする。
+  flmml_track(mml: string, isDrum: boolean): string {
+    const notes =
+      mml.match(/[abcdefglnortvABCDEFGLNORTV<>][+#-]?[0-9]*\.?&?/g) ?? [];
+    return isDrum ? this.convertDrum(notes) : this.convertMelody(notes);
+  }
 
-    const mmlNotes = mml.match(
-      /[abcdefglnortvABCDEFGLNORTV<>][+#-]?[0-9]*\.?&?/g
-    );
-    if (mmlNotes == null) {
-      return false;
-    }
+  /** 音程を無視して、長さだけを残す */
+  private convertDrum(notes: string[]): string {
+    return notes
+      .map(note => {
+        if (/[oO](0|[1-9][0-9]*)|[<>]/.test(note)) {
+          return '';
+        }
+        if (/[nN](0|[1-9][0-9]*)/.test(note)) {
+          return 'c';
+        }
+        const match = note.match(
+          /[abcdefgABCDEFG][+#-]?([1-9][0-9]*|0?)(\.?)(&?)/
+        );
+        return match ? `c${match[1]}${match[2]}${match[3]}` : note;
+      })
+      .join('');
+  }
+
+  /** オクターブと音階の絶対指定を、FLMMLの表記に変換する */
+  private convertMelody(notes: string[]): string {
+    const offset = 1; // 1オクターブ高くする。
     let cOctave = this.default_octave;
-    const flmml = [];
-    for (let mnid = 0; mnid < mmlNotes.length; mnid++) {
-      // 命令ごとのループ
-      const note = mmlNotes[mnid];
-      // 現在のオクターブを取得
-      if (isDrum !== 0) {
-        if (note.match(/[oO](0|[1-9][0-9]*)/)) {
-          flmml[mnid] = '';
-        } else if (note.match(/</)) {
-          flmml[mnid] = '';
-        } else if (note.match(/>/)) {
-          flmml[mnid] = '';
-        } else if (note.match(/[nN](0|[1-9][0-9]*)/)) {
-          flmml[mnid] = 'c';
-        } else if (
-          note.match(/([abcdefgABCDEFG])([+#-]?)([1-9][0-9]*|0?)(\.?)(&?)/)
-        ) {
-          flmml[mnid] = 'c' + RegExp.$3 + RegExp.$4 + RegExp.$5;
-        } else {
-          flmml[mnid] = note;
+
+    return notes
+      .map(note => {
+        // 命令ごとのループ
+        const octaveCommand = note.match(/[oO](0|[1-9][0-9]*)/);
+        if (octaveCommand) {
+          cOctave = Number(octaveCommand[1]) + offset;
+          return `o${cOctave}`;
         }
-      } else {
-        if (note.match(/[oO](0|[1-9][0-9]*)/)) {
-          cOctave = parseInt(RegExp.$1) + offset;
-          if (isDrum === 0) {
-            flmml[mnid] = 'o' + cOctave;
-          } else {
-            flmml[mnid] = '';
-          }
-        } else if (note.match(/</)) {
-          // 不等号記号の場合、FLMMLの仕様により、記号をひっくり返す。（#OCTAVE REVERSEを使えば済むけどね）
-          cOctave = cOctave - 1;
-          if (isDrum === 0) {
-            flmml[mnid] = '>';
-          } else {
-            flmml[mnid] = '';
-          }
-        } else if (note.match(/>/)) {
-          cOctave = cOctave + 1;
-          if (isDrum === 0) {
-            flmml[mnid] = '<';
-          } else {
-            flmml[mnid] = '';
-          }
-        } else if (note.match(/[nN](0|[1-9][0-9]*)/)) {
+        // 不等号記号の場合、FLMMLの仕様により、記号をひっくり返す。（#OCTAVE REVERSEを使えば済むけどね）
+        if (note.includes('<')) {
+          cOctave--;
+          return '>';
+        }
+        if (note.includes('>')) {
+          cOctave++;
+          return '<';
+        }
+        const absolute = note.match(/[nN](0|[1-9][0-9]*)/);
+        if (absolute) {
           // 音階絶対指定命令
-          const nValue = parseInt(RegExp.$1);
-          const Octave = Math.floor(nValue / 12) + offset; // ノート値を12で割った値がオクターブ
-          const note = this.noteRevTable[nValue % 12]; // あまりがノート値
+          const value = Number(absolute[1]);
+          const octave = Math.floor(value / 12) + offset; // ノート値を12で割った値がオクターブ
+          const name = this.noteRevTable[value % 12]; // あまりがノート値
           // 上で取得したオクターブが等しければオクターブ命令を省略。
-          if (cOctave === Octave) {
-            flmml[mnid] = note;
-          } else {
-            if (cOctave === Octave + 1) {
-              flmml[mnid] = '>' + note + '<';
-            } else if (cOctave === Octave - 1) {
-              flmml[mnid] = '<' + note + '>';
-            } else {
-              flmml[mnid] = 'o' + Octave + note + 'o' + cOctave;
-            }
+          switch (octave - cOctave) {
+            case 0:
+              return name;
+            case -1:
+              return `>${name}<`;
+            case 1:
+              return `<${name}>`;
+            default:
+              return `o${octave}${name}o${cOctave}`;
           }
-        } else {
-          // それ以外の命令は変換しない
-          flmml[mnid] = note;
         }
-      }
-    }
-    return flmml.join('');
+        // それ以外の命令は変換しない
+        return note;
+      })
+      .join('');
   }
 }
