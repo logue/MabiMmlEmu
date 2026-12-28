@@ -2,76 +2,64 @@
 import { defineConfig } from 'vite-plus';
 
 export default defineConfig({
-  fmt: {},
+  // .prettierrc.ymlと同じ設定
+  fmt: {
+    printWidth: 80,
+    singleQuote: true,
+    trailingComma: 'es5',
+    arrowParens: 'avoid',
+    htmlWhitespaceSensitivity: 'ignore',
+  },
   lint: {
-    "plugins": [
-      "oxc",
-      "typescript",
-      "unicorn",
-      "vitest"
-    ],
-    "categories": {
-      "correctness": "warn"
+    plugins: ['oxc', 'typescript', 'unicorn', 'vitest'],
+    categories: {
+      correctness: 'warn',
     },
-    "env": {
-      "builtin": true,
-      "browser": true,
-      "node": true
+    env: {
+      builtin: true,
+      browser: true,
+      node: true,
     },
-    "settings": {
-      "import-x/parsers": {
-        "espree": [
-          ".js",
-          ".cjs",
-          ".mjs",
-          ".jsx"
-        ]
+    settings: {
+      'import-x/parsers': {
+        espree: ['.js', '.cjs', '.mjs', '.jsx'],
       },
-      "import-x/resolver": {
-        "node": true,
-        "alias": {
-          "map": [
-            [
-              "@",
-              "./src"
-            ],
-            [
-              "~",
-              "./node_modules"
-            ]
+      'import-x/resolver': {
+        node: true,
+        alias: {
+          map: [
+            ['@', './src'],
+            ['~', './node_modules'],
           ],
-          "extensions": [
-            ".js",
-            ".jsx"
-          ]
-        }
-      }
+          extensions: ['.js', '.jsx'],
+        },
+      },
     },
-    "ignorePatterns": [
-      ".vscode/",
-      ".yarn/",
-      "dist/",
-      "public/",
-      "docs/",
-      "pnpm-lock.yml",
-      "astro.config.mjs",
-      "src/pages/**/*.astro",
-      "src/**/*.generated.*",
-      "eslint.config.js"
+    ignorePatterns: [
+      '.vscode/',
+      '.yarn/',
+      'dist/',
+      'public/',
+      'docs/',
+      'pnpm-lock.yml',
+      'astro.config.mjs',
+      'src/pages/**/*.astro',
+      'src/**/*.generated.*',
+      'eslint.config.js',
     ],
-    "rules": {
-      "vite-plus/prefer-vite-plus-imports": "error",
-      "vite-plus/vitest-matcher-types": "error"
+    rules: {
+      'vite-plus/prefer-vite-plus-imports': 'error',
+      'vite-plus/vitest-matcher-types': 'error',
     },
-    "options": {
-      "typeAware": true,
-      "typeCheck": true
+    options: {
+      typeAware: true,
+      typeCheck: true,
     },
-    "jsPlugins": [
+    jsPlugins: [
       {
-        "name": "vite-plus",
-        "specifier": "vite-plus/oxlint-plugin"
-      }
-    ]
+        name: 'vite-plus',
+        specifier: 'vite-plus/oxlint-plugin',
+      },
+    ],
   },
 });
