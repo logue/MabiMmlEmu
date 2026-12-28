@@ -8,20 +8,6 @@ export default defineConfig({
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),
         '~': fileURLToPath(new URL('./node_modules', import.meta.url)),
-        buffer: 'rollup-plugin-node-polyfills/polyfills/buffer-es6',
-        url: 'rollup-plugin-node-polyfills/polyfills/url',
-      },
-    },
-    server: {
-      fs: {
-        allow: ['..'],
-      },
-    },
-    optimizeDeps: {
-      esbuildOptions: {
-        define: {
-          global: 'globalThis',
-        },
       },
     },
   },

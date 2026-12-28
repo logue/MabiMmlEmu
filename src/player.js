@@ -17,8 +17,19 @@ let isReady = false;
 /** @type {import('query-string').ParsedQuery} Query string */
 const params = QueryString.parse(window.location.hash);
 
-/** @type {import('@logue/smfplayer')} SMF Player */
-const player = new SMF.Player('#wml');
+/** @type {string} WebMidiLinkのURL */
+const wmlUrl = import.meta.env.VITE_WML_URL || './wml/';
+
+/**
+ * SMF Player
+ * オリジンを省略（'*'）すると、smfplayer.js側でWMLからのメッセージが全て拒否される
+ *
+ * @type {import('@logue/smfplayer')}
+ */
+const player = new SMF.Player(
+  '#wml',
+  new URL(wmlUrl, window.location.href).origin
+);
 
 // 利用可能な拡張子
 const availableExts = ['.mml', '.mms', '.mmi', '.ms2mml'];
@@ -32,7 +43,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   player.setTempoRate(document.getElementById('tempo').value);
   player.setMasterVolume(document.getElementById('volume').value * 16383);
   // WebMidiLink設定
-  player.setWebMidiLink(import.meta.env.VITE_WML_URL || './wml/', 'wml');
+  player.setWebMidiLink(wmlUrl);
 
   /** @type {HTMLButtonElement[]} */
   const triggerTabList = [].slice.call(
@@ -351,7 +362,7 @@ async function loadSample(zipfile) {
   /** @type {CacheStorage} */
   const cache = await window.caches.open('zips');
   /** @type {Response} */
-  const cached = await cache.match(select.value);
+  const cached = await cache.match(zipfile);
 
   if (cached) {
     ready(await cached.blob());

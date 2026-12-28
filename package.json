@@ -34,7 +34,6 @@
     "node": ">=22.13.0"
   },
   "packageManager": "pnpm@12.31.0",
-  "sideEffects": false,
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
@@ -63,7 +62,7 @@
     "postcss": "^8.5.35",
     "prettier": "^3.10.3",
     "rimraf": "^6.1.6",
-    "sass": "^2.3.0",
+    "sass": "^1.109.0",
     "vite": "catalog:",
     "vite-plugin-banner": "^0.8.1",
     "vite-plugin-checker": "^1.2.0",

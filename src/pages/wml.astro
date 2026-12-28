@@ -1,7 +1,3 @@
----
-import wmlScriptUrl from '../wml.js?url';
----
-
 <html lang="en" data-bs-theme="auto">
   <head>
     <meta charset="utf-8" />
@@ -20,6 +16,8 @@ import wmlScriptUrl from '../wml.js?url';
         <div id="placeholder"></div>
       </main>
     </div>
-    <script type="module" src={wmlScriptUrl}></script>
+    <script>
+      import '../wml.js';
+    </script>
   </body>
 </html>

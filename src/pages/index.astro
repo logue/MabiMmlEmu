@@ -1,7 +1,3 @@
----
-import playerScriptUrl from '../player.js?url';
----
-
 <html
   lang="en"
   class="h-100"
@@ -895,6 +891,8 @@ import playerScriptUrl from '../player.js?url';
       </address>
     </footer>
     <!-- /container -->
-    <script type="module" src={playerScriptUrl}></script>
+    <script>
+      import '../player.js';
+    </script>
   </body>
 </html>
