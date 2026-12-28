@@ -3,37 +3,33 @@
   "name": "mabinogi-mml-player",
   "version": "3.5.0",
   "description": "Mabinogi MML Web Player",
-  "type": "module",
   "keywords": [
-    "Mabinogi",
     "MML",
-    "music-macro-language",
+    "Mabinogi",
     "midi",
-    "webplayer",
-    "smfplayer"
+    "music-macro-language",
+    "smfplayer",
+    "webplayer"
   ],
+  "homepage": "https://github.com/logue/MabiMmlEmu",
+  "bugs": {
+    "url": "https://github.com/logue/MabiMmlEmu/issues"
+  },
   "license": "MIT",
   "author": {
     "name": "Logue",
     "email": "logue@hotmail.co.jp",
     "url": "https://logue.dev/"
   },
-  "homepage": "https://github.com/logue/MabiMmlEmu",
   "repository": {
     "type": "git",
     "url": "git@github.com:logue/MabiMmlEmu.git"
-  },
-  "bugs": {
-    "url": "https://github.com/logue/MabiMmlEmu/issues"
   },
   "files": [
     "dist",
     "MSXSprint.sf2"
   ],
-  "engines": {
-    "node": ">=22.13.0"
-  },
-  "packageManager": "pnpm@12.31.0",
+  "type": "module",
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
@@ -43,13 +39,12 @@
     "prepare": "husky"
   },
   "dependencies": {
+    "@carbon/icons": "^11.94.0",
+    "@carbon/styles": "^1.122.0",
+    "@carbon/web-components": "^2.70.0",
     "@logue/sf2synth": "^0.11.0",
     "@logue/smfplayer": "^0.8.0",
-    "@popperjs/core": "^2.11.8",
     "@zip.js/zip.js": "^2.29.0",
-    "bootstrap": "^5.3.9",
-    "bootstrap-icons": "^1.13.2",
-    "dseg": "^0.46.0",
     "query-string": "^10.0.1",
     "streamsaver": "^2.0.6"
   },
@@ -77,5 +72,9 @@
     "*.{js,ts,json,yml,yaml,vue,htm,html}": "vp lint --fix",
     "*.{css,sass,scss,vue,htm,html}": "stylelint --fix --cache --cache-location ./node_modules/.vite/vite-plugin-stylelint",
     "*": "prettier -w -u"
-  }
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "packageManager": "pnpm@12.31.0"
 }
