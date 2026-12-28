@@ -12,7 +12,7 @@ export interface MabiMmlPart {
  * @classdesc MabiMML 2 FLMML Converter
  *
  * @author Logue <logue@hotmail.co.jp>
- * @version 3.0.0
+ * @version 4.0.0
  * @lisence MIT
  * @copyright 2008-2009,2013 Logue <http://logue.be/> All rights reserved.
  */
@@ -141,7 +141,7 @@ export default class MabiMml2Flmml {
       const track = i + 1;
       if (!p.mml[0] && !p.mml[1] && !p.mml[2]) return; // MMLが入っていない場合スキップ
       ret += `/** ${track} **/` + '\n';
-      header += `$track${track} = ${this.dls2flmml[inst]} @P${p.pan} v8l4o${this.default_octave};\n`;
+      header += `$track${track} = ${this.instrument(inst)} @P${p.pan} v8l4o${this.default_octave};\n`;
 
       if (inst >= 65) {
         // ドラムの場合、メロディ→和音１という順にMMLが再生される。和音２は無視
@@ -158,12 +158,22 @@ export default class MabiMml2Flmml {
     });
   }
 
+  /** 楽器の音色。定義のない楽器は、リュートまたはドラムで代用する */
+  private instrument(inst: number): string {
+    return this.dls2flmml[inst] ?? this.dls2flmml[inst >= 65 ? 67 : 0];
+  }
+
   /**
    * Convert MML Track
    */
   flmml_track(mml: string, isDrum: boolean): string {
-    const notes =
-      mml.match(/[abcdefglnortvABCDEFGLNORTV<>][+#-]?[0-9]*\.?&?/g) ?? [];
+    const notes = (
+      mml.match(/[abcdefglnortvABCDEFGLNORTV<>][+#-]?[0-9]*\.?&?/g) ?? []
+    )
+      // タイは音符にだけ付けられる
+      .map(note => (/^[a-gn]/i.test(note) ? note : note.replace('&', '')))
+      // FLMMLのv0は無音にならないため、細かい音量指定に置き換える
+      .map(note => (/^v0+$/i.test(note) ? '@v0' : note));
     return isDrum ? this.convertDrum(notes) : this.convertMelody(notes);
   }
 
@@ -175,7 +185,7 @@ export default class MabiMml2Flmml {
           return '';
         }
         if (/[nN](0|[1-9][0-9]*)/.test(note)) {
-          return 'c';
+          return note.endsWith('&') ? 'c&' : 'c';
         }
         const match = note.match(
           /[abcdefgABCDEFG][+#-]?([1-9][0-9]*|0?)(\.?)(&?)/
@@ -212,7 +222,9 @@ export default class MabiMml2Flmml {
           // 音階絶対指定命令
           const value = Number(absolute[1]);
           const octave = Math.floor(value / 12) + offset; // ノート値を12で割った値がオクターブ
-          const name = this.noteRevTable[value % 12]; // あまりがノート値
+          // あまりがノート値。タイは音階の直後に付ける
+          const name =
+            this.noteRevTable[value % 12] + (note.endsWith('&') ? '&' : '');
           // 上で取得したオクターブが等しければオクターブ命令を省略。
           switch (octave - cOctave) {
             case 0:

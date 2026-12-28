@@ -48,6 +48,7 @@
     "@logue/sf2synth": "^0.11.0",
     "@logue/smfplayer": "^0.8.0",
     "@zip.js/zip.js": "^2.29.0",
+    "flmml-on-html5": "^2.0.3",
     "query-string": "^10.0.1",
     "streamsaver": "^2.0.6"
   },

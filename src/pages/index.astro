@@ -213,6 +213,19 @@ const half =
           <div class="cds--css-grid">
             <div class={half}>
               <cds-stack gap="6">
+                <cds-select
+                  id="engine"
+                  label-text="Sound source"
+                  helper-text="FlMML plays MML files only, without the soundfont."
+                  value="sf2"
+                >
+                  <cds-select-item value="sf2">
+                    SoundFont (sf2synth.js)
+                  </cds-select-item>
+                  <cds-select-item value="flmml">
+                    FlMML (flmml-on-html5)
+                  </cds-select-item>
+                </cds-select>
                 <cds-toggle
                   id="random"
                   label-text="Random"

@@ -60,6 +60,29 @@ vi.mock('@logue/smfplayer', () => ({
   },
 }));
 
+/** flmml-on-html5のモック */
+const flmml = vi.hoisted(() => ({
+  listeners: new Map<string, () => void>(),
+  play: vi.fn(),
+  pause: vi.fn(),
+  stop: vi.fn(),
+}));
+
+vi.mock('flmml-on-html5', () => ({
+  FlMML: class {
+    play = flmml.play;
+    pause = flmml.pause;
+    stop = flmml.stop;
+    setMasterVolume = vi.fn();
+    addEventListener = (type: string, listener: () => void) =>
+      flmml.listeners.set(type, listener);
+    getNowMSec = () => 5000;
+    getTotalMSec = () => 10000;
+    getNowTimeStr = () => '00:05';
+    getTotalTimeStr = () => '00:10';
+  },
+}));
+
 vi.mock('streamsaver', () => ({ createWriteStream: vi.fn() }));
 
 /** Carbonの要素。テストでは未定義の要素なので、使うプロパティだけを扱う */
@@ -362,4 +385,109 @@ describe('曲の終了', () => {
       expect($('files').value).not.toBe(songs()[0]);
     }
   );
+});
+
+describe('音源の切り替え', () => {
+  const select = (value: string) =>
+    $('engine').dispatchEvent(
+      new CustomEvent('cds-select-selected', { detail: { value } })
+    );
+  const flmmlPlayed = (times: number) =>
+    vi.waitFor(() => {
+      expect(flmml.play).toHaveBeenCalledTimes(times);
+      expect($('info').subtitle).toBe($('files').value);
+    });
+
+  beforeEach(async () => {
+    mockCloudflare();
+    await start();
+    $('files').value = songs()[0];
+  });
+
+  it('FlMMLは、サウンドフォントを待たずに変換したMMLを再生する', async () => {
+    $('play').disabled = true;
+    select('flmml');
+    expect($('play').disabled).toBe(false);
+    expect($('panic').disabled).toBe(true);
+    expect($('tempo').disabled).toBe(true);
+
+    $('play').click();
+    await flmmlPlayed(1);
+    expect(flmml.play.mock.calls[0][0]).toContain('$track1 = @3');
+    expect($('music_title').value).not.toBe('');
+    expect(smf.play).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(600);
+    expect(Reflect.get($('music-progress'), 'label')).toBe('00:05 / 00:10');
+  });
+
+  it('FlMMLの使用中は、サウンドフォントの読み込み状況を表示しない', () => {
+    select('flmml');
+    receive('link,progress,50,200');
+    expect($('info').subtitle).toBe('');
+
+    select('sf2');
+    expect($('info').subtitle).toBe('25%');
+    expect($('play').disabled).toBe(true);
+  });
+
+  it('再生中に切り替えると、同じ曲を新しい音源で再生する', async () => {
+    receive('link,ready');
+    $('play').click();
+    await loaded(1);
+
+    select('flmml');
+    await flmmlPlayed(1);
+    expect(smf.stop).toHaveBeenCalled();
+
+    select('sf2');
+    await loaded(2);
+    expect(flmml.stop).toHaveBeenCalled();
+  });
+
+  it('準備を待つ間に切り替えた曲は、元の音源で鳴らさない', async () => {
+    $('play').click();
+    // 書庫から曲を展開し、音源の準備を待っている状態にする
+    await new Promise(resolve => setTimeout(resolve, 200));
+    select('flmml');
+    receive('link,ready');
+    $('play').click();
+    await flmmlPlayed(1);
+    expect(smf.play).not.toHaveBeenCalled();
+  });
+
+  it('FlMMLでも、曲が終わると次の曲に進む', async () => {
+    select('flmml');
+    $('play').click();
+    await flmmlPlayed(1);
+
+    flmml.listeners.get('complete')?.();
+    vi.advanceTimersByTime(600);
+    await flmmlPlayed(2);
+    expect($('files').value).toBe(songs()[1]);
+  });
+
+  it('演奏の準備中に停止したら、準備が終わっても鳴らさない', async () => {
+    select('flmml');
+    $('play').click();
+    await flmmlPlayed(1);
+    $('stop').click();
+    flmml.stop.mockClear();
+
+    flmml.listeners.get('compilecomplete')?.();
+    expect(flmml.stop).toHaveBeenCalledOnce();
+  });
+
+  it('MIDIファイルは、FlMMLでは再生できないことを表示する', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    select('flmml');
+    $('local-file').dispatchEvent(
+      new CustomEvent('cds-file-uploader-drop-container-changed', {
+        detail: { addedFiles: [new File(['MThd'], 'song.mid')] },
+      })
+    );
+    await vi.waitFor(() =>
+      expect($('info').subtitle).toBe('FlMML cannot play .mid files.')
+    );
+  });
 });

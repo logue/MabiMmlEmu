@@ -7,10 +7,12 @@ import type CDSSlider from '@carbon/web-components/es/components/slider/slider.j
 import type CDSTextInput from '@carbon/web-components/es/components/text-input/text-input.js';
 import type CDSTextarea from '@carbon/web-components/es/components/textarea/textarea.js';
 import type CDSToggle from '@carbon/web-components/es/components/toggle/toggle.js';
-import SMF from '@logue/smfplayer';
 import * as zip from '@zip.js/zip.js';
 import QueryString from 'query-string';
 import { createWriteStream } from 'streamsaver';
+import type { Engine } from './engines/engine';
+import { FlmmlEngine } from './engines/flmml';
+import { SmfEngine } from './engines/smf';
 
 /** 書庫から読み込む対象とする拡張子 */
 const availableExts = ['.mml', '.mms', '.mmi', '.ms2mml'];
@@ -46,6 +48,9 @@ const playButton = $<CDSIconButton>('play');
 const downloadButton = $<CDSIconButton>('download');
 const progress = $<CDSProgressBar>('music-progress');
 const volume = $<CDSSlider>('volume');
+const tempo = $<CDSSlider>('tempo');
+const engineSelect = $<CDSSelect>('engine');
+const panicButton = $<CDSIconButton>('panic');
 const random = $<CDSToggle>('random');
 const loop = $<CDSToggle>('playerloop');
 const musicTitle = $<CDSTextInput>('music_title');
@@ -54,7 +59,7 @@ const textEvent = $<CDSTextarea>('text_event');
 const lyrics = $('lyrics');
 
 /** 音源の準備ができるまで操作できないボタン */
-const transport = ['prev', 'play', 'stop', 'next', 'panic'].map(id =>
+const transport = ['prev', 'play', 'stop', 'next'].map(id =>
   $<CDSIconButton>(id)
 );
 /** 書庫の読み込み中は操作できない項目 */
@@ -66,55 +71,51 @@ const params = QueryString.parse(window.location.hash);
 /** WebMidiLinkのURL */
 const wmlUrl = import.meta.env.VITE_WML_URL || './wml/';
 
-/**
- * SMF Player
- * オリジンを省略（'*'）すると、smfplayer.js側でWMLからのメッセージが全て拒否される
- */
-const player = new SMF.Player(
-  '#wml',
-  new URL(wmlUrl, window.location.href).origin
-);
+/** サウンドフォントの読み込み状況（音源の切り替え時に再表示する） */
+let soundfontStatus: Parameters<typeof notify> = [
+  'info',
+  'Loading soundfont...',
+];
+
+/** サウンドフォントの準備ができたか */
+let isSoundfontReady = false;
+
+/** サウンドフォントで鳴らす音源 */
+const smf = new SmfEngine(wmlUrl, {
+  onProgress(received, total) {
+    updateSoundfont(
+      'info',
+      'Loading soundfont...',
+      total ? `${Math.floor((received / total) * 100)}%` : ''
+    );
+  },
+  onError(message) {
+    updateSoundfont('error', 'Error', message);
+  },
+  onReady() {
+    isSoundfontReady = true;
+    updateSoundfont('success', 'Ready');
+    updateControls();
+  },
+});
+
+/** FLMMLで鳴らす音源。選択されるまで作らない */
+let flmml: FlmmlEngine | undefined;
+
+/** 使用中の音源 */
+let engine: Engine = smf;
 
 /** 選択中の書庫に含まれるファイル */
 let entries: zip.FileEntry[] = [];
 
-/** 曲が読み込まれているか */
+/** 最後に再生した曲（音源の切り替え時に読み込み直す） */
+let song: { filename: string; buffer: Uint8Array } | undefined;
+
+/** 使用中の音源に曲が読み込まれているか */
 let isLoaded = false;
 
 /** 再生中か（曲の終了検出と、再生ボタンの表示に使用） */
 let isPlaying = false;
-
-/** 音源の準備が完了したら解決される */
-const synthReady = new Promise<void>(resolve => {
-  window.addEventListener(
-    'message',
-    ({ data, source }: MessageEvent<unknown>) => {
-      if (source !== player.getWebMidiLink()?.contentWindow) {
-        return;
-      }
-      if (typeof data !== 'string') {
-        return;
-      }
-      const [, command, ...args] = data.split(',');
-      if (command === 'progress') {
-        const [received, total] = args.map(Number);
-        notify(
-          'info',
-          'Loading soundfont...',
-          total ? `${Math.floor((received / total) * 100)}%` : ''
-        );
-      } else if (command === 'error') {
-        notify('error', 'Error', args.join(','));
-      } else if (data === 'link,ready') {
-        transport.forEach(e => (e.disabled = false));
-        notify('success', 'Ready');
-        // シンセサイザーの表示後の高さに、smfplayer.js側でIFRAMEを合わせる
-        window.dispatchEvent(new Event('resize'));
-        resolve();
-      }
-    }
-  );
-});
 
 /**
  * 通知欄の更新
@@ -127,6 +128,22 @@ function notify(
   info.kind = kind as NOTIFICATION_KIND;
   info.title = title;
   info.subtitle = subtitle;
+}
+
+/** サウンドフォントの読み込み状況を更新する。使用中でなければ表示しない */
+function updateSoundfont(...status: Parameters<typeof notify>): void {
+  soundfontStatus = status;
+  if (engine === smf) {
+    notify(...status);
+  }
+}
+
+/** 使用中の音源に合わせて、操作できる項目を切り替える */
+function updateControls(): void {
+  const isReady = engine !== smf || isSoundfontReady;
+  transport.forEach(e => (e.disabled = !isReady));
+  panicButton.disabled = !isReady || !engine.isRealtime;
+  tempo.disabled = !engine.isRealtime;
 }
 
 /**
@@ -166,22 +183,19 @@ function setPlaying(playing: boolean): void {
 
 /** 再生 */
 function play(): void {
-  player.play();
+  engine.play();
   setPlaying(true);
 }
 
 /** 一時停止 */
 function pause(): void {
-  player.stop();
-  // 予約済みのイベントが残っていると、すぐ再開したときに二重に再生される
-  window.clearTimeout(player.timer);
-  player.resume = 0;
+  engine.pause();
   setPlaying(false);
 }
 
-/** マスターボリュームの反映 */
+/** 音量の反映 */
 function applyVolume(): void {
-  player.setMasterVolume(Math.round((Number(volume.value) / 100) * 16383));
+  engine.setVolume(Number(volume.value));
 }
 
 /**
@@ -191,50 +205,51 @@ function applyVolume(): void {
  * @param buffer ファイルの中身
  */
 async function playBuffer(filename: string, buffer: Uint8Array): Promise<void> {
-  await synthReady;
+  const target = engine;
+  await target.ready;
+  if (target !== engine) {
+    // 準備を待つ間に、音源が切り替えられた
+    return;
+  }
 
   pause();
-  player.sendAllSoundOff();
-  player.sendGmReset();
+  isLoaded = false;
   textEvent.value = '';
   lyrics.innerText = '';
 
-  switch (filename.split('.').pop()?.toLowerCase()) {
-    case 'midi':
-    case 'mid':
-      // Load MIDI file
-      player.loadMidiFile(buffer);
-      break;
-    case 'mld':
-      // Load Polyphonic Ringtone File
-      player.loadMldFile(buffer);
-      break;
-    case 'ms2mml':
-      // Load Maple Story 2 MML File
-      player.loadMs2MmlFile(buffer);
-      break;
-    case 'mms':
-      // Load MakiMabi Sequence MML File
-      player.loadMakiMabiSequenceFile(buffer);
-      break;
-    case 'mml':
-      // Load 3MLE MML File
-      player.load3MleFile(buffer);
-      break;
-    case 'mmi':
-      // Load Mabicco MML File
-      player.loadMabiIccoFile(buffer);
-      break;
-  }
-
+  const { title, copyright: author } = engine.load(filename, buffer);
+  song = { filename, buffer };
   isLoaded = true;
-  // 読み込むとマスターボリュームが初期化される
+  // 読み込むと音量が初期化される
   applyVolume();
   play();
 
-  musicTitle.value = player.getSequenceName() ?? '';
-  copyright.value = player.getCopyright() ?? '';
+  musicTitle.value = title;
+  copyright.value = author;
   notify('success', 'Now playing', filename);
+}
+
+/** 音源を切り替える。再生中の曲は、新しい音源で最初から再生する */
+async function switchEngine(name: string): Promise<void> {
+  const next = name === 'flmml' ? (flmml ??= new FlmmlEngine()) : smf;
+  if (next === engine) {
+    return;
+  }
+  const wasPlaying = isPlaying;
+  engine.stop();
+  setPlaying(false);
+  engine = next;
+  isLoaded = false;
+  updateControls();
+  if (engine === smf) {
+    notify(...soundfontStatus);
+  } else {
+    notify('success', 'Ready');
+  }
+  applyVolume();
+  if (wasPlaying && song) {
+    await playBuffer(song.filename, song.buffer);
+  }
 }
 
 /**
@@ -368,22 +383,22 @@ function update(): void {
   if (!isLoaded) {
     return;
   }
-  const position = player.getPosition();
-  const length = player.getLength();
+  const status = engine.getStatus();
 
-  progress.value = length ? Math.floor((position / length) * 100) : 0;
-  progress.label = `${player.getTime()} / ${player.getTotalTime()}`;
-  progress.helperText = `Tempo: ${player.getTempo()}`;
-  textEvent.value = player.getTextEvent() ?? '';
+  progress.value = status.progress;
+  progress.label = `${status.time} / ${status.totalTime}`;
+  progress.helperText =
+    status.tempo === undefined ? '' : `Tempo: ${status.tempo}`;
+  textEvent.value = status.textEvent;
   // @see https://jp.yamaha.com/files/download/other_assets/7/321757/xfspc.pdf
-  lyrics.innerText = (player.getLyrics() ?? '')
+  lyrics.innerText = status.lyrics
     .replace(/\//g, '\n') // 改行
     .replace(/>/g, '    ') // インデント
     .replace(/&m/g, '👨‍🎤') // 男性歌手
     .replace(/&f/g, '👩‍🎤') // 女性歌手
     .replace(/&c/g, '👫'); // コーラス
 
-  if (isPlaying && player.pause && length > 0 && position >= length) {
+  if (isPlaying && status.isEnded) {
     onEnd();
   }
 }
@@ -397,18 +412,19 @@ function bindEvents(): void {
       pause();
     } else if (isLoaded) {
       play();
+    } else if (song) {
+      run(playBuffer(song.filename, song.buffer));
     } else {
       run(playEntry(files.value));
     }
   });
   $('stop').addEventListener('click', () => {
-    pause();
-    player.setPosition(0);
-    player.time = 0;
+    engine.stop();
+    setPlaying(false);
     // ハッシュを削除
     window.history.pushState(null, '', window.location.pathname);
   });
-  $('panic').addEventListener('click', () => player.sendAllSoundOff());
+  panicButton.addEventListener('click', () => engine.panic());
   downloadButton.addEventListener('click', () => run(download()));
 
   on<{ value: string }>(files, 'cds-select-selected', ({ value }) =>
@@ -418,8 +434,11 @@ function bindEvents(): void {
     run(openArchive(value))
   );
   volume.addEventListener('cds-slider-changed', applyVolume);
-  on<{ value: number }>($('tempo'), 'cds-slider-changed', ({ value }) =>
-    player.setTempoRate(Number(value))
+  on<{ value: number }>(tempo, 'cds-slider-changed', ({ value }) =>
+    engine.setTempoRate(Number(value))
+  );
+  on<{ value: string }>(engineSelect, 'cds-select-selected', ({ value }) =>
+    run(switchEngine(value))
   );
   on<{ addedFiles: File[] }>(
     $('local-file'),
@@ -440,8 +459,7 @@ function bindEvents(): void {
 async function main(): Promise<void> {
   bindEvents();
   applyVolume();
-  notify('info', 'Loading soundfont...');
-  player.setWebMidiLink(wmlUrl);
+  notify(...soundfontStatus);
   window.setInterval(update, 600);
 
   const base = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/files/`;

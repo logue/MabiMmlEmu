@@ -16,6 +16,13 @@ If you're not sure, download the latest release and put the zipped MML file in t
 4. Modify `public/files/index.json`.
 5. Type `pnpm dev`.
 
+## Sound sources
+
+The sound source can be switched in the Option tab.
+
+- **SoundFont**: plays with [sf2synth.js](https://github.com/logue/sf2synth.js). This is the default.
+- **FlMML**: converts the MML with [MabiMml2Flmml](src/MabiMml2Flmml.ts) and plays it with [flmml-on-html5](https://github.com/argentum384/flmml-on-html5). It needs no SoundFont, but MIDI and MLD files, tempo changes, lyrics and text events are not supported.
+
 ## Development
 
 - `pnpm run typecheck` type-checks the TypeScript and `.astro` files.
