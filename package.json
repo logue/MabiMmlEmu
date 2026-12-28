@@ -36,6 +36,7 @@
     "deploy": "astro build && cf deploy ./dist",
     "build:clean": "rimraf dist",
     "typecheck": "astro sync && tsc -p tsconfig.astro.json --noEmit --runExternalCode",
+    "test": "vp test run",
     "lint": "vp lint . --fix && prettier . --write",
     "preview": "astro preview",
     "prepare": "husky"
@@ -57,6 +58,7 @@
     "cf": "^1.4.0",
     "esbuild": "^0.28.2",
     "globals": "^17.15.1",
+    "happy-dom": "^21.0.4",
     "husky": "^9.1.7",
     "lint-staged": "^17.7.1",
     "postcss": "^8.5.35",

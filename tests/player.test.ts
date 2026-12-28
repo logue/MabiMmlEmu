@@ -1,0 +1,365 @@
+import { readFileSync } from 'node:fs';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vite-plus/test';
+import { mockCaches, mockCloudflare } from './mocks/cloudflare';
+
+const ARCHIVE = '/files/3MLE_Sample.zip';
+
+/** smfplayer.jsのモック */
+const smf = vi.hoisted(() => ({
+  // WebMidiLinkのIFRAMEのwindowの代わり
+  frame: {} as Window,
+  pause: true,
+  position: 0,
+  play: vi.fn(),
+  stop: vi.fn(),
+  load3MleFile: vi.fn(),
+  loadMidiFile: vi.fn(),
+  setMasterVolume: vi.fn(),
+  setTempoRate: vi.fn(),
+  setPosition: vi.fn(),
+  sendAllSoundOff: vi.fn(),
+}));
+
+vi.mock('@logue/smfplayer', () => ({
+  default: {
+    Player: class {
+      get pause() {
+        return smf.pause;
+      }
+      resume = 0;
+      time = 0;
+      timer = 0;
+      play = smf.play;
+      stop = smf.stop;
+      load3MleFile = smf.load3MleFile;
+      loadMidiFile = smf.loadMidiFile;
+      setMasterVolume = smf.setMasterVolume;
+      setTempoRate = smf.setTempoRate;
+      setPosition = smf.setPosition;
+      sendAllSoundOff = smf.sendAllSoundOff;
+      sendGmReset = vi.fn();
+      setWebMidiLink = vi.fn();
+      getWebMidiLink = () => ({ contentWindow: smf.frame });
+      getSequenceName = () => 'Song title';
+      getCopyright = () => 'Composer';
+      getLyrics = () => '&mla/la';
+      getTextEvent = () => null;
+      getPosition = () => smf.position;
+      getLength = () => 100;
+      getTempo = () => 120;
+      getTime = () => '0:00:01';
+      getTotalTime = () => '0:00:02';
+    },
+  },
+}));
+
+vi.mock('streamsaver', () => ({ createWriteStream: vi.fn() }));
+
+/** Carbonの要素。テストでは未定義の要素なので、使うプロパティだけを扱う */
+interface Control extends HTMLElement {
+  value: string;
+  checked: boolean;
+  disabled: boolean;
+  kind: string;
+  subtitle: string;
+}
+
+const $ = (id: string) => document.getElementById(id) as Control;
+
+/** 書庫に含まれる曲名（選択肢から取得） */
+const songs = () =>
+  Array.from($('files').children, e => e.getAttribute('value') ?? '');
+
+/** index.astroにあるIDから、画面を組み立てる */
+function buildPage(): void {
+  const source = readFileSync(
+    `${process.cwd()}/src/pages/index.astro`,
+    'utf-8'
+  );
+  document.body.replaceChildren(
+    ...Array.from(
+      source.matchAll(/<([a-z][a-z-]*)\s[^>]*?\bid="([^"]+)"/g),
+      ([, tag, id]) => {
+        const element = document.createElement(tag);
+        element.id = id;
+        return element;
+      }
+    )
+  );
+  for (const name of ['play', 'pause']) {
+    $(`icon-${name}`).innerHTML = `<svg slot="icon" class="${name}"></svg>`;
+  }
+  $('play').innerHTML =
+    '<svg slot="icon" class="play"></svg><span slot="tooltip-content"></span>';
+  $('volume').value = '50';
+}
+
+/** WebMidiLinkからのメッセージを再現する */
+function receive(data: string, source: Window = smf.frame): void {
+  const event = new MessageEvent('message', { data });
+  Object.defineProperty(event, 'source', { value: source });
+  window.dispatchEvent(event);
+}
+
+/** プレイヤーを起動し、書庫が開くまで待つ */
+async function start(hash = ''): Promise<void> {
+  window.history.replaceState(null, '', `/${hash}`);
+  await import('../src/player');
+  await vi.waitFor(() => {
+    expect(songs().length).toBeGreaterThan(1);
+    expect($('files').disabled).toBe(false);
+  });
+}
+
+/** 曲が読み込まれるまで待つ */
+const loaded = (times: number) =>
+  vi.waitFor(() => {
+    expect(smf.load3MleFile).toHaveBeenCalledTimes(times);
+    expect($('info').subtitle).toBe($('files').value);
+  });
+
+/** 曲を最後まで再生した状態にして、画面を更新させる */
+function finishSong(): void {
+  smf.pause = true;
+  smf.position = 100;
+  vi.advanceTimersByTime(600);
+}
+
+beforeEach(() => {
+  vi.resetModules();
+  vi.clearAllMocks();
+  // 画面の更新だけを手動で進める（書庫の展開には実際のタイマーを使う）
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  vi.stubEnv('VITE_WML_URL', '');
+  vi.stubEnv('VITE_GOOGLE_ANALYTICS_ID', '');
+  smf.frame = {} as Window;
+  smf.pause = true;
+  smf.position = 0;
+  buildPage();
+  mockCaches();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('起動', () => {
+  it('書庫を開いて、曲の一覧を表示する', async () => {
+    mockCloudflare();
+    await start();
+
+    expect($('zips').value).toBe(ARCHIVE);
+    expect(songs().every(name => name.endsWith('.mml'))).toBe(true);
+    expect(songs()).toContain($('files').value);
+  });
+
+  it('2回目の起動では、書庫をキャッシュから読み込む', async () => {
+    const fetchMock = mockCloudflare();
+    await start();
+    vi.resetModules();
+    buildPage();
+    await start();
+
+    const urls = fetchMock.mock.calls.map(([url]) => url);
+    expect(urls.filter(url => url === ARCHIVE)).toHaveLength(1);
+  });
+
+  it('書庫を取得できなければ、エラーを表示する', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url.endsWith('index.json')
+          ? Response.json([{ Missing: 'missing.zip' }])
+          : new Response('Not Found', { status: 404 })
+      )
+    );
+    await import('../src/player');
+
+    await vi.waitFor(() => expect($('info').kind).toBe('error'));
+    expect($('info').subtitle).toBe('Could not load /files/missing.zip (404)');
+  });
+});
+
+describe('音源からの通知', () => {
+  beforeEach(async () => {
+    mockCloudflare();
+    await start();
+  });
+
+  it('読み込み状況とエラーを表示する', () => {
+    receive('link,progress,50,200');
+    expect($('info').subtitle).toBe('25%');
+
+    receive('link,error,Could not load the soundfont (403)');
+    expect($('info').kind).toBe('error');
+    expect($('info').subtitle).toBe('Could not load the soundfont (403)');
+  });
+
+  it('準備ができたら、ボタンを操作できるようにする', () => {
+    $('play').disabled = true;
+    receive('link,ready');
+    expect($('play').disabled).toBe(false);
+  });
+
+  it('WebMidiLink以外からのメッセージは無視する', () => {
+    $('play').disabled = true;
+    receive('link,ready', {} as Window);
+    expect($('play').disabled).toBe(true);
+  });
+});
+
+describe('再生', () => {
+  beforeEach(() => {
+    mockCloudflare();
+  });
+
+  it('URLで指定された曲を、音源の準備ができてから再生する', async () => {
+    await start();
+    const song = songs()[1];
+    vi.resetModules();
+    buildPage();
+
+    await start(
+      `#zip=${encodeURIComponent(ARCHIVE)}&file=${encodeURIComponent(song)}`
+    );
+    expect(smf.load3MleFile).not.toHaveBeenCalled();
+
+    receive('link,ready');
+    await loaded(1);
+    expect($('files').value).toBe(song);
+    expect(smf.play).toHaveBeenCalledOnce();
+    expect($('music_title').value).toBe('Song title');
+  });
+
+  it('再生ボタンで再生と一時停止を切り替える', async () => {
+    await start();
+    receive('link,ready');
+
+    $('play').click();
+    await loaded(1);
+    expect($('play').querySelector('svg')?.getAttribute('class')).toBe('pause');
+
+    smf.stop.mockClear();
+    $('play').click();
+    expect(smf.stop).toHaveBeenCalledOnce();
+    expect($('play').querySelector('svg')?.getAttribute('class')).toBe('play');
+
+    // 再開では曲を読み込み直さない
+    $('play').click();
+    expect(smf.play).toHaveBeenCalledTimes(2);
+    expect(smf.load3MleFile).toHaveBeenCalledTimes(1);
+  });
+
+  it('先頭の曲の前は最後の曲、最後の曲の次は先頭の曲になる', async () => {
+    await start();
+    receive('link,ready');
+    $('files').value = songs()[0];
+
+    $('prev').click();
+    await loaded(1);
+    expect($('files').value).toBe(songs().at(-1));
+
+    $('next').click();
+    await loaded(2);
+    expect($('files').value).toBe(songs()[0]);
+  });
+
+  it('停止すると先頭に戻り、URLの指定を消す', async () => {
+    await start();
+    receive('link,ready');
+    $('play').click();
+    await loaded(1);
+    await vi.waitFor(() => expect(window.location.hash).not.toBe(''));
+
+    $('stop').click();
+    expect(smf.setPosition).toHaveBeenCalledWith(0);
+    expect(window.location.hash).toBe('');
+  });
+
+  it('ローカルファイルを、拡張子に応じた形式で読み込む', async () => {
+    await start();
+    receive('link,ready');
+
+    $('local-file').dispatchEvent(
+      new CustomEvent('cds-file-uploader-drop-container-changed', {
+        detail: { addedFiles: [new File(['MThd'], 'song.MID')] },
+      })
+    );
+
+    await vi.waitFor(() => expect(smf.loadMidiFile).toHaveBeenCalledOnce());
+    expect(new TextDecoder().decode(smf.loadMidiFile.mock.calls[0][0])).toBe(
+      'MThd'
+    );
+  });
+
+  it('音量とテンポをプレイヤーに反映する', async () => {
+    await start();
+    expect(smf.setMasterVolume).toHaveBeenLastCalledWith(8192);
+
+    $('volume').value = '100';
+    $('volume').dispatchEvent(new CustomEvent('cds-slider-changed'));
+    expect(smf.setMasterVolume).toHaveBeenLastCalledWith(16383);
+
+    $('tempo').dispatchEvent(
+      new CustomEvent('cds-slider-changed', { detail: { value: 1.5 } })
+    );
+    expect(smf.setTempoRate).toHaveBeenLastCalledWith(1.5);
+  });
+});
+
+describe('曲の終了', () => {
+  beforeEach(async () => {
+    mockCloudflare();
+    await start();
+    receive('link,ready');
+    $('files').value = songs()[0];
+    $('play').click();
+    await loaded(1);
+  });
+
+  it('再生中は次の曲に進まず、歌詞を表示する', () => {
+    smf.pause = false;
+    smf.position = 50;
+    vi.advanceTimersByTime(600);
+
+    expect(smf.play).toHaveBeenCalledTimes(1);
+    // innerTextに設定した改行は<br>になる
+    expect($('lyrics').innerHTML).toBe('👨‍🎤la<br>la');
+  });
+
+  it('次の曲に進む', async () => {
+    finishSong();
+    await loaded(2);
+    expect($('files').value).toBe(songs()[1]);
+  });
+
+  it('ループが有効なら、同じ曲を繰り返す', () => {
+    $('playerloop').checked = true;
+    finishSong();
+
+    expect(smf.play).toHaveBeenCalledTimes(2);
+    expect(smf.load3MleFile).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([0, 0.999])(
+    'ランダムが有効なら、違う曲に進む（乱数: %s）',
+    async value => {
+      vi.spyOn(Math, 'random').mockReturnValue(value);
+      $('random').checked = true;
+      finishSong();
+      await loaded(2);
+      expect($('files').value).not.toBe(songs()[0]);
+    }
+  );
+});

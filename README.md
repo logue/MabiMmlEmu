@@ -16,6 +16,11 @@ If you're not sure, download the latest release and put the zipped MML file in t
 4. Modify `public/files/index.json`.
 5. Type `pnpm dev`.
 
+## Development
+
+- `pnpm run typecheck` type-checks the TypeScript and `.astro` files.
+- `pnpm run test` runs the tests. Cloudflare (the static assets and the SoundFont on R2) is mocked, so no network access or account is needed.
+
 ## Deploy
 
 The site is deployed to Cloudflare Workers (static assets) with the settings in [cloudflare.config.ts](cloudflare.config.ts).

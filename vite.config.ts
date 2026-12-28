@@ -10,6 +10,10 @@ export default defineConfig({
     arrowParens: 'avoid',
     htmlWhitespaceSensitivity: 'ignore',
   },
+  test: {
+    environment: 'happy-dom',
+    include: ['tests/**/*.test.ts'],
+  },
   lint: {
     plugins: ['oxc', 'typescript', 'unicorn', 'vitest'],
     categories: {
@@ -51,6 +55,15 @@ export default defineConfig({
       'vite-plus/prefer-vite-plus-imports': 'error',
       'vite-plus/vitest-matcher-types': 'error',
     },
+    overrides: [
+      {
+        files: ['tests/**/*.ts'],
+        rules: {
+          // モックの型は、実装や使用箇所から推論できるため省略する
+          'vitest/require-mock-type-parameters': 'off',
+        },
+      },
+    ],
     options: {
       typeAware: true,
       typeCheck: true,
